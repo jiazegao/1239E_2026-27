@@ -90,7 +90,7 @@ inline lemlib::Drivetrain drivetrain(&leftMotors,
 );
 
 // IMU
-inline ScaledIMU imu(6, 360.0, 360.0); // Adjust actual_reading based on your IMU's behavior
+inline ScaledIMU imu(6, 360.0, 354.343); // Adjust actual_reading based on your IMU's behavior
 
 // Odometry
 inline pros::Rotation vertRotation(-9);

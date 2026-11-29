@@ -15,11 +15,11 @@
 #include "custom/lift_control.hpp"
 
 void initialize() {
-	// pros::lcd::initialize();
     chassis.calibrate();
     chassis.setPose(0, 0, 0);
+	pros::lcd::initialize();
 
-	init_auton_selector();
+	//init_auton_selector();
 	initControllerDisplay();
 	initLog();	// Critical; DO NOT REMOVE
 	initLiftPID();
@@ -48,14 +48,14 @@ void autonomous() {
 	// hardResetClaw();
 	clawGrippersMotor.set_zero_position(13.0);
 	// runAuton();
-	left5pin();
+	skills();
 }
 
 void opcontrol() {
 
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_COAST);
 	enableLiftPID = false;
-	startBrainFBDisplay();
+	//startBrainFBDisplay();
 
 	hardResetClaw();
 	resetLift();
@@ -64,6 +64,9 @@ void opcontrol() {
 
 		updateTankDrive();
 		updateLiftMotors();
+
+		pros::lcd::print(0, "Heading: %f", chassis.getPose().theta);
+		pros::lcd::print(1, "Lift Deg: %f", liftMotors.get_position_all()[0]);
 
 		pros::delay(20);
 	}

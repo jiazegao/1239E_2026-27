@@ -129,9 +129,7 @@ MclTracking::MclTracking(lemlib::Chassis* chassis, lemlib::Drivetrain* dt, std::
 
     // Pre-generated noise
     dist = std::normal_distribution<float>(0.0f, 1.0f);
-    for (int i = 0; i < NOISE_POOL_SIZE; i++) {
-        noise_pool[i] = dist(gen);
-    }
+    for (int i = 0; i < NOISE_POOL_SIZE; i += 2) { float v = dist(gen); noise_pool[i] = v; noise_pool[i+1] = -v; }
 
     // Reset timers
     for (int i = 0; i < SENSOR_COUNT; i++) {
@@ -290,7 +288,7 @@ void MclTracking::update_weights() {
             continue;
         }
         // Case #2: Invalid reading
-        if (sensor_readings_mm[i] > 9000) {
+        if (sensor_readings_mm[i] > 2000) {
             valid_sensors[i] = false;
             continue;
         }
@@ -428,10 +426,20 @@ void MclTracking::update_weights() {
             }
 
             // Alliance bases
-            if (alliance_base_visible[j]) {
-                for (const auto& l_ : alliance_bases) {
-                    p_dist = std::min(p_dist, intersect_line(sCoord, l_, MAX_RANGE, scos, ssin));
+            if (alliance_base_visible_if_scored[j]) {
+                for (int al_b_i = 0; al_b_i < 4; al_b_i++) {
+                    if (alliance_base_scored[al_b_i]) {
+                        p_dist = std::min(p_dist, intersect_line(sCoord, alliance_bases[al_b_i*4], MAX_RANGE, scos, ssin));
+                        p_dist = std::min(p_dist, intersect_line(sCoord, alliance_bases[al_b_i*4+1], MAX_RANGE, scos, ssin));
+                        p_dist = std::min(p_dist, intersect_line(sCoord, alliance_bases[al_b_i*4+2], MAX_RANGE, scos, ssin));
+                        p_dist = std::min(p_dist, intersect_line(sCoord, alliance_bases[al_b_i*4+3], MAX_RANGE, scos, ssin));
+                    }
                 }
+            }
+            
+            // Pins & Cups next to walls
+            for (const auto& l_ : cups_and_pins_next_to_walls) {
+                p_dist = std::min(p_dist, intersect_line(sCoord, l_, MAX_RANGE, scos, ssin));
             }
 
             // Pins & Cups
@@ -469,7 +477,7 @@ void MclTracking::update_weights() {
                 z = std::abs(diff) * wall_inv_sigmas[j];
             }
             else {
-                z = std::abs(diff) * inv_sigmas[j];
+                z = std::abs(diff) * inv_sigmas[j] * 2.0f; // Double the sigma for non-wall readings
             }
 
             // Gaussian LUT process
@@ -477,9 +485,9 @@ void MclTracking::update_weights() {
 
             float sensor_weight;
             if (lut_idx < 1024) {
-                sensor_weight = gaussian_lut[lut_idx];
+                sensor_weight = gaussian_lut[lut_idx] + FAULT_TOLERANCE;
             } else {
-                sensor_weight = gaussian_lut[1023] * FAULT_TOLERANCE;
+                sensor_weight = FAULT_TOLERANCE;
             }
 
             total_weight *= sensor_weight;
@@ -588,11 +596,7 @@ Pose MclTracking::updateMcl() {
     update_weights(); // Log sensor
 
     auto estimate = get_estimate(); // Log particles
-    // Log general position
-    if (mclLogType == SDCARD) {
-        logMcl();
-    }
-
+    
     // Prevent resampling during rotations at a single point
     float distSinceResample = std::hypotf(estimate.first.x - lastResamplePose.x, estimate.first.y - lastResamplePose.y);
 
@@ -609,6 +613,11 @@ Pose MclTracking::updateMcl() {
     // Regenerate noise pool
     for (int i = 0; i < REGEN_PT; i++) {
         regen_noise();
+    }
+
+    // Log general position
+    if (mclLogType == SDCARD) {
+        logMcl();
     }
 
     return estimate.first;
@@ -766,8 +775,12 @@ void MclTracking::setObstacles(std::vector<Line_>* newLineObstaclesPtr, std::vec
     disabling_circle_obstacles = newCirleObstaclesPtr;
 }
 
-void MclTracking::setPinAndCupVisibility(int index, bool visible) {
-    cup_and_pin_disabled[index] = visible;
+void MclTracking::setPinAndCupDisability(int index, bool disabled) {
+    cup_and_pin_disabled[index] = disabled;
+}
+
+void MclTracking::setAllianceBaseScored(int index, bool scored) {
+    alliance_base_scored[index] = scored;
 }
 
 void MclTracking::startAsyncLogger() {

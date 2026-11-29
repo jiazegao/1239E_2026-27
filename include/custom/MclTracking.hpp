@@ -20,32 +20,32 @@ class MclTracking {
 private:
 
     // --- Configuration Constants ---
-    static constexpr int PARTICLE_COUNT = 2048;
+    static constexpr int PARTICLE_COUNT = 1024;
     static constexpr float INV_PARTICLE_COUNT = 1.0f / PARTICLE_COUNT;
     static constexpr int RESAMPLE_THRESHOLD = PARTICLE_COUNT / 2;
     static constexpr float MIN_DIST_FROM_RESAMPLE = 5.0f;
-    static constexpr float MAX_VELO_RESAMPLE = 100.0f;
+    static constexpr float MAX_VELO_RESAMPLE = 40.0f;
     static constexpr int LOG_AMOUNT = 1;
     static constexpr int LOG_RATIO = PARTICLE_COUNT / LOG_AMOUNT;
 
     static constexpr float MAX_RANGE = 100.0f;
-    static constexpr float DIST_RESAMPLE_VARIANCE = 2.0f;
-    static constexpr float THETA_RESAMPLE_VARIANCE = 0.0f; //0.005f;
-    static constexpr float MAX_THETA_DEVIATION = 0.0f; //0.08f;
+    static constexpr float DIST_RESAMPLE_VARIANCE = 1.0f;
+    static constexpr float THETA_RESAMPLE_VARIANCE = 0.00f;
+    static constexpr float MAX_THETA_DEVIATION = 0.00f;
     static constexpr int CONFIDENCE_THRESHOLD = 20;
     static constexpr float CONFIDENCE_SCALING_BASE = 32.0f;
     static constexpr float RIGHT_ANG_MULTIPLIER = 0.5f;
     static constexpr float RIGHT_ANG_CONST = 2.0 / M_PI * RIGHT_ANG_MULTIPLIER;
-    static constexpr float SENSOR_COUNT_SCALING = 0.1667f;
+    static constexpr float SENSOR_COUNT_SCALING = 0.5f;
     
-    static constexpr float TRACKING_WHEEL_VARIANCE = 0.02f;
-    static constexpr float IMU_VARIANCE = 0.0f; //0.002f;
-    static constexpr float FAULT_TOLERANCE = 0.005f;
+    static constexpr float TRACKING_WHEEL_VARIANCE = 0.03f;
+    static constexpr float IMU_VARIANCE = 0.00f;
+    static constexpr float FAULT_TOLERANCE = 0.01f;
     float DIST_SYNC_PROP = 0.02f;
-    static constexpr float THETA_SYNC_PROP = 0.000f;
+    static constexpr float THETA_SYNC_PROP = 0.00f;
     static constexpr float HORIZ_DEPENDENT_VARIANCE_PROP = 0.05f;
-    static constexpr float HORIZ_CONSTANT_NOISE = 0.05f;
-    static constexpr float MAX_DIFF_SQR = 225.0f;
+    static constexpr float HORIZ_CONSTANT_NOISE = 0.10f;
+    static constexpr float MAX_DIFF_SQR = 144.0f;
 
     static constexpr float MSPT = 30.0f;
     static constexpr float INV_MSPT = 1.0f / MSPT;
@@ -82,6 +82,42 @@ private:
         {{70.5, -56.75}, {66.5, -56.75}},
         {{66.5, -56.75}, {66.5, -60.75}},
         {{66.5, -60.75}, {70.5, -60.75}}
+    };
+
+    // Cups and pins next to walls
+    static constexpr Line_ cups_and_pins_next_to_walls[24] = {
+        // Top Left
+        {{-29.0f, 72.0f}, {-29.0f, 67.0f}},
+        {{-29.0f, 67.0f}, {-18.0f, 67.0f}},
+        {{-18.0f, 67.0f}, {-18.0f, 72.0f}},
+        // Top Right
+        {{29.0f, 72.0f}, {29.0f, 67.0f}},
+        {{29.0f, 67.0f}, {18.0f, 67.0f}},
+        {{18.0f, 67.0f}, {18.0f, 72.0f}},
+        // Bottom Left
+        {{-29.0f, -72.0f}, {-29.0f, -67.0f}},
+        {{-29.0f, -67.0f}, {-18.0f, -67.0f}},
+        {{-18.0f, -67.0f}, {-18.0f, -72.0f}},
+        // Bottom Right
+        {{29.0f, -72.0f}, {29.0f, -67.0f}},
+        {{29.0f, -67.0f}, {18.0f, -67.0f}},
+        {{18.0f, -67.0f}, {18.0f, -72.0f}},
+        // Left Up
+        {{-72.0f, 29.0f}, {-67.0f, 29.0f}},
+        {{-67.0f, 29.0f}, {-67.0f, 18.0f}},
+        {{-67.0f, 18.0f}, {-72.0f, 18.0f}},
+        // Left Down
+        {{-72.0f, -29.0f}, {-67.0f, -29.0f}},
+        {{-67.0f, -29.0f}, {-67.0f, -18.0f}},
+        {{-67.0f, -18.0f}, {-72.0f, -18.0f}},
+        // Right Up
+        {{72.0f, 29.0f}, {67.0f, 29.0f}},
+        {{67.0f, 29.0f}, {67.0f, 18.0f}},
+        {{67.0f, 18.0f}, {72.0f, 18.0f}},
+        // Right Down
+        {{72.0f, -29.0f}, {67.0f, -29.0f}},
+        {{67.0f, -29.0f}, {67.0f, -18.0f}},
+        {{67.0f, -18.0f}, {72.0f, -18.0f}}
     };
 
     // > 5 inch is high
@@ -140,6 +176,7 @@ private:
         {{26.0, 44.5},{26.0, 49.5}},
         {{26.0, 49.5},{21.0, 49.5}}
     };
+    std::array<bool, 4> alliance_base_scored = {false, false, false, false};
 
     static constexpr Line_ pins_and_cups[24] = {
         // Top Left
@@ -188,7 +225,7 @@ private:
     };
     static constexpr bool low_center_base_visible[SENSOR_COUNT] = {false, false, false, false, false, false};
     static constexpr bool neutral_base_visible[SENSOR_COUNT] = {true, true, true, true, true, true};
-    static constexpr bool alliance_base_visible[SENSOR_COUNT] = {true, true, true, true, true, true};
+    static constexpr bool alliance_base_visible_if_scored[SENSOR_COUNT] = {true, true, true, true, true, true};
 
     std::array<pros::Distance*, SENSOR_COUNT> distance_collection = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     std::array<Trig, SENSOR_COUNT> mountTrigs;
@@ -257,8 +294,8 @@ private:
     }
 
     inline void regen_noise() {
-        noise_pool[regen_idx] = dist(gen);
-        regen_idx = (regen_idx + 1) & NOISE_MASK;
+        float v = dist(gen); noise_pool[regen_idx] = v; noise_pool[regen_idx+1] = -v;
+        regen_idx = (regen_idx + 2) & NOISE_MASK;
     }
 
     float vertical_drift = 0.0;
@@ -310,7 +347,9 @@ public:
 
     void setDrift(float verticalDrift, float horizontalDrift);
 
-    void setPinAndCupVisibility(int index, bool visible);
+    void setPinAndCupDisability(int index, bool visible);
+
+    void setAllianceBaseScored(int index, bool scored);
 
     float getDTWheelDegrees();
 
