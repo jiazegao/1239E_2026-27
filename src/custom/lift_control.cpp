@@ -67,8 +67,8 @@ float liftMaxSpeed = 127.0f;
 void initLiftPID() {
 
     if (bothLiftMotorsInstalled()) {
-		liftPID.kP = 0.8;
-		liftPID.kD = 0.6;
+		liftPID.kP = 1.5;
+		liftPID.kD = 1.5;
 	}
 
     liftMacroTask = new pros::Task ([](){
