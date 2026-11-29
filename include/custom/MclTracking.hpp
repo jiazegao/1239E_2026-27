@@ -22,37 +22,41 @@ private:
     // --- Configuration Constants ---
     static constexpr int PARTICLE_COUNT = 1024;
     static constexpr float INV_PARTICLE_COUNT = 1.0f / PARTICLE_COUNT;
-    static constexpr int RESAMPLE_THRESHOLD = PARTICLE_COUNT / 2;
+    static constexpr float RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.5f;
+    static constexpr float CRITICAL_RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.25f;
     static constexpr float MIN_DIST_FROM_RESAMPLE = 5.0f;
     static constexpr float MAX_VELO_RESAMPLE = 40.0f;
     static constexpr int LOG_AMOUNT = 1;
     static constexpr int LOG_RATIO = PARTICLE_COUNT / LOG_AMOUNT;
+    static constexpr float PARTICLE_VALID_BOUND = FIELD_HALF_LENGTH - 5.0f;
+    static constexpr float NON_WALL_Z_MULTIPLIER = 1.0f;
+    static constexpr float WALL_ANGLE_COS_SQR_THRESHOLD = 0.5868f; // Rays > 40 degrees are kept
 
     static constexpr float MAX_RANGE = 100.0f;
-    static constexpr float DIST_RESAMPLE_VARIANCE = 1.0f;
-    static constexpr float THETA_RESAMPLE_VARIANCE = 0.00f;
-    static constexpr float MAX_THETA_DEVIATION = 0.00f;
+    static constexpr float DIST_RESAMPLE_STDEV = 0.75f;
+    static constexpr float CRITICAL_RESAMPLE_STDEV = 4.0f;
     static constexpr int CONFIDENCE_THRESHOLD = 20;
     static constexpr float CONFIDENCE_SCALING_BASE = 32.0f;
-    static constexpr float RIGHT_ANG_MULTIPLIER = 0.5f;
-    static constexpr float RIGHT_ANG_CONST = 2.0 / M_PI * RIGHT_ANG_MULTIPLIER;
     static constexpr float SENSOR_COUNT_SCALING = 0.5f;
+
+    static constexpr float DIST_SENS_BELOW_200MM_STDEV = 0.787f;
+    static constexpr float DIST_SENS_ABOVE_200MM_MULTIPLIER = 0.05f;
     
     static constexpr float TRACKING_WHEEL_VARIANCE = 0.03f;
-    static constexpr float IMU_VARIANCE = 0.00f;
-    static constexpr float FAULT_TOLERANCE = 0.01f;
-    float DIST_SYNC_PROP = 0.02f;
-    static constexpr float THETA_SYNC_PROP = 0.00f;
+    static constexpr float FAULT_TOLERANCE = 0.20f;
+    static constexpr float OUT_OF_BOUNDS_WEIGHT = 1e-35f;
+    float STORED_DIST_SYNC_PROP = 0.15f;
+    float DIST_SYNC_PROP = STORED_DIST_SYNC_PROP;
     static constexpr float HORIZ_DEPENDENT_VARIANCE_PROP = 0.05f;
     static constexpr float HORIZ_CONSTANT_NOISE = 0.10f;
-    static constexpr float MAX_DIFF_SQR = 144.0f;
+    static constexpr float MAX_DIFF_SQR = 196.0f;
 
     static constexpr float MSPT = 30.0f;
     static constexpr float INV_MSPT = 1.0f / MSPT;
     static constexpr float MINPAUSE = 10.0f;
     
     struct Particle {
-        Pose pose;
+        Coord pose;
         float weight;
     };
     
@@ -227,6 +231,27 @@ private:
     static constexpr bool neutral_base_visible[SENSOR_COUNT] = {true, true, true, true, true, true};
     static constexpr bool alliance_base_visible_if_scored[SENSOR_COUNT] = {true, true, true, true, true, true};
 
+    // --- Corridor culling ---
+    static constexpr float CULL_MARGIN = 0.01f; // inches of slack so float rounding never drops a real hit
+    static constexpr int MAX_OBJECT_SEGMENTS =
+        std::size(low_center_base) + std::size(neutral_bases) + std::size(alliance_bases) +
+        std::size(cups_and_pins_next_to_walls) + std::size(pins_and_cups);
+
+    // A corridor in ray coordinates: u = distance along the ray, v = sideways offset from it
+    struct Corridor { float u_min, u_max, v_min, v_max; };
+
+    // The map pieces one sensor's rays could hit this tick, grouped the way get_intersection_full() checks them
+    struct RayCandidates {
+        bool center_circle = false;
+        int object_count = 0;
+        int loader_count = 0;
+        int wall_count = 0;
+        const Line_* object_segs[MAX_OBJECT_SEGMENTS];
+        const Line_* loader_segs[std::size(match_loaders)];
+        const Line_* wall_segs[std::size(walls)];
+    };
+    std::array<RayCandidates, SENSOR_COUNT> ray_candidates;
+
     std::array<pros::Distance*, SENSOR_COUNT> distance_collection = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     std::array<Trig, SENSOR_COUNT> mountTrigs;
     std::array<Timer, SENSOR_COUNT> disableTimers;
@@ -238,16 +263,18 @@ private:
     std::vector<Circle>* disabling_circle_obstacles = nullptr;
 
     // Gaussian cheatsheeet for dynamic sigma
-    static constexpr int GAUSSIAN_LUT_RES = 1024;
+    static constexpr int GAUSSIAN_LUT_RES = 2048;
+    static constexpr float GAUSSIAN_LUT_RANGE = 4.0f;
+    static constexpr float GAUSSIAN_LUT_MULTIPLIER = GAUSSIAN_LUT_RES / GAUSSIAN_LUT_RANGE;
     alignas(64) float gaussian_lut[GAUSSIAN_LUT_RES];
 
     // Particles
     std::array<Particle, PARTICLE_COUNT> particles_array;
+    std::array<bool, PARTICLE_COUNT> valid_particles;
     std::array<Particle, PARTICLE_COUNT> new_gen_array;
     std::array<Particle, PARTICLE_COUNT>* particles_ptr = &particles_array;
     std::array<Particle, PARTICLE_COUNT>* new_gen_ptr = &new_gen_array;
     Trig currTrig;
-    std::array<Trig, PARTICLE_COUNT> pTrigs = {};
     std::mt19937 gen;
     lemlib::Chassis* chassis;
     lemlib::Drivetrain* dt;
@@ -277,6 +304,26 @@ private:
     std::array<float, SENSOR_COUNT> sensor_readings_inch;
     std::array<int, SENSOR_COUNT> sensor_confs;
     std::array<bool, SENSOR_COUNT> disabled_sensors = {false, false, false, false, false, false};
+    std::array<int, SENSOR_COUNT> sensor_object_sizes;
+    std::array<float, SENSOR_COUNT> sensor_object_velocities;
+
+    // --- Extra values for the SD-card log (format notes at the top of MclTracking.cpp) ---
+    // Why each sensor reading was or wasn't used this tick
+    static constexpr int SENSOR_USED = 0;
+    static constexpr int SENSOR_DISABLED = 1;        // disableSens() / disableSensFor()
+    static constexpr int SENSOR_OUT_OF_RANGE = 2;    // > 2000 mm or < 10 mm
+    static constexpr int SENSOR_LOW_CONFIDENCE = 3;  // > 200 mm with confidence < CONFIDENCE_THRESHOLD
+    static constexpr int SENSOR_OBSTACLE = 4;        // ray crosses a disabling line/circle obstacle
+    static constexpr int SENSOR_WALL_ANGLE = 5;      // wall hit at a grazing angle (WALL_ANGLE_COS_SQR_THRESHOLD)
+    std::array<int, SENSOR_COUNT> sensor_status;
+    // The motion predict() applied this tick, so a replay can reproduce MCL exactly
+    float log_d_vert = 0.0f, log_d_horiz = 0.0f, log_d_theta = 0.0f;
+    // Filter state this tick
+    float log_ess = 0.0f;
+    bool log_resampled = false, log_collapsed = false;
+    int log_valid_particles = 0;
+    int set_pose_count = 0;  // set_pose() / uniform_reset() calls, including collapse re-seeds
+    int log_marker = 0;      // tags a test segment, see setLogMarker()
 
     static constexpr int NOISE_POOL_SIZE = 2048;
     static constexpr int NOISE_MASK = NOISE_POOL_SIZE - 1;
@@ -305,6 +352,14 @@ private:
 
     float intersect_circle(Coord ray, Circle c, float max_range, float dx, float dy);
 
+    std::pair<float, bool> get_intersection_full(Coord origin, Trig rayTrig, int sensor_idx);
+
+    // Corridor culling
+    static bool segment_in_corridor(const Line_& seg, Trig ray, const Corridor& c);
+    static bool circle_in_corridor(const Circle& circle, Trig ray, const Corridor& c);
+    void build_candidates(int sensor_idx, Trig ray, const Corridor& c);
+    std::pair<float, bool> get_intersection_culled(Coord origin, Trig rayTrig, int sensor_idx);
+
 public:
     MclTracking(lemlib::Chassis* chassis, lemlib::Drivetrain* dt, std::array<pros::Distance*, SENSOR_COUNT> dist_collection, std::tuple<pros::Rotation*, float, float> vertical_tracking_wheel, std::tuple<pros::Rotation*, float, float> horizontal_tracking_wheel, float start_x, float start_y, float start_vex_theta, bool autoSync_ = true);
 
@@ -317,7 +372,7 @@ public:
 
     std::pair<Pose, float> get_estimate();
 
-    void set_pose(float x, float y, float vex_theta);
+    void set_pose(float x, float y, float vex_theta, float resample_variance = DIST_RESAMPLE_STDEV);
 
     Pose updateMcl();
 
@@ -326,6 +381,10 @@ public:
     void startTracking();
 
     void setDistSyncProp(float newDistSyncProp);
+
+    void stopSyncing();
+
+    void startSyncing();
 
     void stopTracking();
 
@@ -342,6 +401,9 @@ public:
     void startAsyncLogger();
 
     void stopAsyncLogger();
+
+    // Tag the following log ticks with a number (e.g. a test id); it is written on every stats line until changed
+    void setLogMarker(int marker);
 
     void setObstacles(std::vector<Line_>* newLineObstaclesPtr = nullptr, std::vector<Circle>* newCirleObstaclesPtr = nullptr);
 

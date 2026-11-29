@@ -4,8 +4,6 @@
 #include "custom/configs.hpp"
 #include "custom/util_funcs.hpp"
 
-void left3pin();
-void left3pinv2();
 void testPid();
 void skills();
 void safe_skills();
