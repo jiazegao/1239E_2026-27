@@ -9,6 +9,7 @@
 #include <random>
 #include "Tracking_Util.hpp"
 #include "pros/rotation.hpp"
+#include <atomic>
 
 struct Pose { float x, y, theta; };
 struct Coord {float x, y; };
@@ -20,7 +21,7 @@ class MclTracking {
 private:
 
     // --- Configuration Constants ---
-    static constexpr int PARTICLE_COUNT = 2048;
+    static constexpr int PARTICLE_COUNT = 1024;
     static constexpr float INV_PARTICLE_COUNT = 1.0f / PARTICLE_COUNT;
     static constexpr float RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.5f;
     static constexpr float CRITICAL_RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.25f;
@@ -44,16 +45,23 @@ private:
     
     static constexpr float TRACKING_WHEEL_VARIANCE = 0.03f;
     static constexpr float FAULT_TOLERANCE = 0.20f;
+    static constexpr float LONG_READING_TOLERANCE = 0.05f;
+    static constexpr float LONG_READING_SCALE = (1.0f + FAULT_TOLERANCE) / (1.0f + LONG_READING_TOLERANCE);
+    static constexpr float LONG_READING_TOLERANCE_THRESHOLD = 1.0f;
     static constexpr float OUT_OF_BOUNDS_WEIGHT = 1e-35f;
-    float STORED_DIST_SYNC_PROP = 0.15f;
-    float DIST_SYNC_PROP = STORED_DIST_SYNC_PROP;
+    static constexpr float DIST_SYNC_PROP_DRIVING = 0.35f;
+    static constexpr float DIST_SYNC_PROP_IDLE = 0.173f;
+    float DIST_SYNC_PROP = DIST_SYNC_PROP_IDLE;
+    bool syncing = true;
     static constexpr float HORIZ_DEPENDENT_VARIANCE_PROP = 0.05f;
     static constexpr float HORIZ_CONSTANT_NOISE = 0.10f;
     static constexpr float MAX_DIFF_SQR = 196.0f;
 
-    static constexpr float MSPT = 30.0f;
-    static constexpr float INV_MSPT = 1.0f / MSPT;
-    static constexpr float MINPAUSE = 10.0f;
+    static constexpr float MSPT_DRIVING = 25.0f;
+    static constexpr float MSPT_IDLE = 35.0f;
+    static constexpr float MIN_PAUSE = 15.0f;
+
+    static constexpr float SENSOR_LAG_MS = 20.0f;
     
     struct Particle {
         Coord pose;
@@ -279,7 +287,7 @@ private:
     lemlib::Chassis* chassis;
     lemlib::Drivetrain* dt;
     bool vertical_tracking_mode;
-    pros::Task* MclTrackingTask;
+    pros::Task* MclTrackingTask = nullptr;
     bool autoSync = false;
     float lastImuTheta = 0.0;
     pros::Rotation* vertical_tracking_wheel = nullptr;
@@ -292,11 +300,20 @@ private:
     float last_horizontal_reading = 0.0;
     Pose lastResamplePose = {0, 0, 0};
     float latest_speed = 0.0;
+    // Sensor lag compensation
+    float step_x = 0.0f, step_y = 0.0f, step_theta = 0.0f;
 
     lemlib::Pose odomLast = {0, 0, 0};
-    Timer t = Timer(MSPT);
-    int minPause = MINPAUSE;
+    float mspt = MSPT_IDLE;
+    float inv_mspt = 1 / mspt;
+    Timer t = Timer(mspt);
     Pose rawMcl = {0, 0, 0};
+
+    // set_pose() can be called from the autonomous task while the MCL task is in the middle of a tick.
+    // The request is stored here and the MCL task applies it at the start of its next tick.
+    struct PoseRequest { float x, y, vex_theta, spread; };
+    PoseRequest pose_request = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::atomic<bool> pose_requested{false};
 
     // Sensor data access
     std::array<bool, SENSOR_COUNT> valid_sensors;
@@ -359,6 +376,7 @@ private:
     static bool circle_in_corridor(const Circle& circle, Trig ray, const Corridor& c);
     void build_candidates(int sensor_idx, Trig ray, const Corridor& c);
     std::pair<float, bool> get_intersection_culled(Coord origin, Trig rayTrig, int sensor_idx);
+    void reseed(float x, float y, float vex_theta, float spread);
 
 public:
     MclTracking(lemlib::Chassis* chassis, lemlib::Drivetrain* dt, std::array<pros::Distance*, SENSOR_COUNT> dist_collection, std::tuple<pros::Rotation*, float, float> vertical_tracking_wheel, std::tuple<pros::Rotation*, float, float> horizontal_tracking_wheel, float start_x, float start_y, float start_vex_theta, bool autoSync_ = true);
@@ -379,8 +397,6 @@ public:
     void updateBotPose();
 
     void startTracking();
-
-    void setDistSyncProp(float newDistSyncProp);
 
     void stopSyncing();
 

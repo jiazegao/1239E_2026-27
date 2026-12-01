@@ -408,7 +408,12 @@ void MclTracking::predict() {
     float d_vert_pure = d_vert_raw - (vert_offset * d_theta) + vertical_drift;
     float d_horiz_pure = d_horiz_raw + (horiz_offset * d_theta) + horizontal_drift;
 
-    this->latest_speed = std::hypotf(d_vert_pure, d_horiz_pure) * INV_MSPT * 1000.0f;
+    this->latest_speed = std::hypotf(d_vert_pure, d_horiz_pure) * inv_mspt * 1000.0f;
+
+    // Sensor lag compensation: record the step size for this tick
+    step_x = (d_vert_pure*currTrig.cos_m + d_horiz_pure*currTrig.sin_m) * move_scale;
+    step_y = (d_vert_pure*currTrig.sin_m - d_horiz_pure*currTrig.cos_m) * move_scale;
+    step_theta = d_theta;
 
     // If horizontal wheel is absent, introduce more variance
     float horiz_dependent_variance = 0.0f;
@@ -455,6 +460,15 @@ void MclTracking::update_weights() {
     Coord sensor_offsets[SENSOR_COUNT];
     float log_sx[SENSOR_COUNT], log_sy[SENSOR_COUNT], log_ray[SENSOR_COUNT];
 
+    // Sensor lag compensation: calculate the lagged position of the robot
+    float x_lag = step_x * SENSOR_LAG_MS * inv_mspt;
+    float y_lag = step_y * SENSOR_LAG_MS * inv_mspt;
+    float theta_lag = step_theta * SENSOR_LAG_MS * inv_mspt;
+    float lagTheta = rawMcl.theta - theta_lag;
+    Trig lagTrig = {std::cosf(lagTheta), std::sinf(lagTheta)};
+    float now_x = rawMcl.x + step_x;
+    float now_y = rawMcl.y + step_y;
+
     // Use rawMcl location to perform obstacle intersections
     for (int i = 0; i < SENSOR_COUNT; i++) {
         sensor_readings_mm[i] = distance_collection[i]->get();
@@ -473,11 +487,13 @@ void MclTracking::update_weights() {
         log_sy[i] = sy;
         log_ray[i] = ray_ang;
 
-        Coord sCoord = {sx, sy};
+        // Lag-compensated sensor position and ray, used by every check below (the log keeps sx, sy, ray_ang)
+        sensor_offsets[i].x = sensor_mounts[i].x * lagTrig.cos_m - sensor_mounts[i].y * lagTrig.sin_m - x_lag;
+        sensor_offsets[i].y = sensor_mounts[i].x * lagTrig.sin_m + sensor_mounts[i].y * lagTrig.cos_m - y_lag;
+        Coord sCoord = {now_x + sensor_offsets[i].x, now_y + sensor_offsets[i].y};
 
-        float scos = currTrig.cos_m * mountTrigs[i].cos_m - currTrig.sin_m  * mountTrigs[i].sin_m;
-        float ssin = currTrig.sin_m * mountTrigs[i].cos_m + currTrig.cos_m  * mountTrigs[i].sin_m;
-
+        float scos = lagTrig.cos_m * mountTrigs[i].cos_m - lagTrig.sin_m  * mountTrigs[i].sin_m;
+        float ssin = lagTrig.sin_m * mountTrigs[i].cos_m + lagTrig.cos_m  * mountTrigs[i].sin_m;
         // Validify sensors
 
         // Case #1: Sensor disabled
@@ -528,10 +544,6 @@ void MclTracking::update_weights() {
         }
         if (!valid_sensors[i]) continue;
 
-        // Calculate sensor transformations
-        sensor_offsets[i].x = sensor_mounts[i].x * currTrig.cos_m - sensor_mounts[i].y * currTrig.sin_m;
-        sensor_offsets[i].y = sensor_mounts[i].x * currTrig.sin_m + sensor_mounts[i].y * currTrig.cos_m;
-
         active_sensors += 1.0f; // Increment valid sensors
     }
     
@@ -541,17 +553,15 @@ void MclTracking::update_weights() {
         if (valid_sensors[i]) {
             
             // Calculate sensor trig
-            sensor_trigs[i] = {std::cosf(rawMcl.theta + sensor_mounts[i].theta), std::sinf(rawMcl.theta + sensor_mounts[i].theta)};
-            Coord sensor_coord = {rawMcl.x + sensor_offsets[i].x, rawMcl.y + sensor_offsets[i].y};
+            sensor_trigs[i] = {std::cosf(lagTheta + sensor_mounts[i].theta), std::sinf(lagTheta + sensor_mounts[i].theta)};
+            Coord sensor_coord = {now_x + sensor_offsets[i].x, now_y + sensor_offsets[i].y};
 
             // Check angle between ray and wall only when ray hits wall
             if (get_intersection_full(sensor_coord, sensor_trigs[i], i).second) {
                 // Compute cosine^2 between the sensor ray and the wall
                 int wall_index = 0;
                 for (int k = 0; k < 4; k++) {
-                    float sx = rawMcl.x + sensor_offsets[i].x;
-                    float sy = rawMcl.y + sensor_offsets[i].y;
-                    if (intersect_line({sx, sy}, walls[k], 10000.0f, sensor_trigs[i].cos_m, sensor_trigs[i].sin_m) < 10000.0f) {
+                    if (intersect_line(sensor_coord, walls[k], 10000.0f, sensor_trigs[i].cos_m, sensor_trigs[i].sin_m) < 10000.0f) {
                         wall_index = k;
                         break;
                     }
@@ -708,15 +718,19 @@ void MclTracking::update_weights() {
             int lut_idx = (int)(lut_idx_f);
 
             // Interpolate Gaussian LUT
-            float sensor_weight;
+            float gauss;
             if (lut_idx < GAUSSIAN_LUT_RES - 1) {
                 float frac = lut_idx_f - lut_idx;
-                sensor_weight = (gaussian_lut[lut_idx] * (1.0f - frac) + gaussian_lut[lut_idx + 1] * frac) + FAULT_TOLERANCE;
+                gauss = gaussian_lut[lut_idx] * (1.0f - frac) + gaussian_lut[lut_idx + 1] * frac;
             } else if (lut_idx < GAUSSIAN_LUT_RES) {
-                sensor_weight = gaussian_lut[lut_idx] + FAULT_TOLERANCE;
+                gauss = gaussian_lut[lut_idx];
             } else {
-                sensor_weight = FAULT_TOLERANCE;
+                gauss = 0.0f;
             }
+
+            float sensor_weight;
+            if (hit_wall && diff > LONG_READING_TOLERANCE_THRESHOLD) sensor_weight = (gauss + LONG_READING_TOLERANCE) * LONG_READING_SCALE;
+            else sensor_weight = gauss + FAULT_TOLERANCE;
 
             p.weight *= sensor_weight;
         }
@@ -798,7 +812,7 @@ std::pair<Pose, float> MclTracking::get_estimate() {
     // If weights collapse, reset around odom pose
     if (total_weight < 1e-20f) {
         auto pose = chassis->getPose();
-        set_pose(pose.x, pose.y, pose.theta, CRITICAL_RESAMPLE_STDEV);
+        reseed(pose.x, pose.y, pose.theta, CRITICAL_RESAMPLE_STDEV);
         return {rawMcl, NAN};
     }
 
@@ -817,6 +831,11 @@ std::pair<Pose, float> MclTracking::get_estimate() {
 }
 
 Pose MclTracking::updateMcl() {
+
+    if (pose_requested.exchange(false)) {
+        PoseRequest r = pose_request;
+        reseed(r.x, r.y, r.vex_theta, r.spread);
+    }
 
     // Update sensor disability
     for (int i = 0; i < SENSOR_COUNT; i++) {
@@ -863,7 +882,7 @@ Pose MclTracking::updateMcl() {
     return estimate.first;
 }
 
-void MclTracking::set_pose(float x, float y, float vex_theta, float resample_variance) {
+void MclTracking::reseed(float x, float y, float vex_theta, float resample_variance) {
     float std_theta = vexToStd(vex_theta);
     std::normal_distribution<float> x_dist(x, resample_variance);
     std::normal_distribution<float> y_dist(y, resample_variance);
@@ -883,6 +902,18 @@ void MclTracking::set_pose(float x, float y, float vex_theta, float resample_var
 
     rawMcl = {x, y, std_theta};
     set_pose_count++;
+    step_x = step_y = step_theta = 0.0f;
+}
+
+void MclTracking::set_pose(float x, float y, float vex_theta, float resample_variance) {
+    // Before startTracking() nothing else touches the particles: apply it now
+    if (MclTrackingTask == nullptr) {
+        reseed(x, y, vex_theta, resample_variance);
+        return;
+    }
+    // Otherwise hand it to the MCL task (applied within one tick, 30 ms)
+    pose_request = {x, y, vex_theta, resample_variance};
+    pose_requested = true;
 }
 
 void MclTracking::uniform_reset() {
@@ -908,8 +939,13 @@ void MclTracking::uniform_reset() {
 
 void MclTracking::updateBotPose() {
 
-    lemlib::Pose odomPose = chassis->getPose();
+    if (!syncing) {DIST_SYNC_PROP = 0.0f; return;}
     
+    if (std::abs(log_d_vert) > 0.03f) DIST_SYNC_PROP = DIST_SYNC_PROP_DRIVING;
+    else DIST_SYNC_PROP = DIST_SYNC_PROP_IDLE;
+
+    lemlib::Pose odomPose = chassis->getPose();
+
     // Interpolate target x
     float newX = odomPose.x + DIST_SYNC_PROP * (rawMcl.x - odomPose.x);
     float newY = odomPose.y + DIST_SYNC_PROP * (rawMcl.y - odomPose.y);
@@ -930,8 +966,11 @@ void MclTracking::startTracking() {
                     pros::lcd::print(5, "MCL Calculation Time: %f", t.elapsed());
                 }
             
-                if (t.timeLeft() < minPause) pros::delay(minPause);
-                else pros::delay(round(t.timeLeft()));
+                mspt = (std::abs(log_d_vert) > 0.03f) ? MSPT_DRIVING : MSPT_IDLE;
+                inv_mspt = 1.0f / mspt;
+                float left = mspt - t.elapsed();
+                if (left < MIN_PAUSE) pros::delay(MIN_PAUSE);
+                else pros::delay(round(left));
             }
         });
     }
@@ -941,17 +980,12 @@ void MclTracking::stopTracking() {
     if (MclTrackingTask != nullptr) { MclTrackingTask->remove(); delete MclTrackingTask; MclTrackingTask = nullptr; }
 }
 
-void MclTracking::setDistSyncProp(float newDistSyncProp) {
-    STORED_DIST_SYNC_PROP = newDistSyncProp;
-    DIST_SYNC_PROP = newDistSyncProp;
-}
-
 void MclTracking::stopSyncing() {
-    DIST_SYNC_PROP = 0.0f;
+    syncing = false;
 }
 
 void MclTracking::startSyncing() {
-    DIST_SYNC_PROP = STORED_DIST_SYNC_PROP;
+    syncing = true;
 }
 
 void MclTracking::logMcl() {
@@ -1017,8 +1051,8 @@ void MclTracking::setLogMarker(int marker) {
 }
 
 void MclTracking::setDrift(float verticalDriftPerSec, float horizontalDriftPerSec) {
-    this->vertical_drift = verticalDriftPerSec / (1000.0f * INV_MSPT);
-    this->horizontal_drift = horizontalDriftPerSec / (1000.0f * INV_MSPT);
+    this->vertical_drift = verticalDriftPerSec / (1000.0f * inv_mspt);
+    this->horizontal_drift = horizontalDriftPerSec / (1000.0f * inv_mspt);
 }
 
 void MclTracking::enableSens(int sens) {
@@ -1077,7 +1111,7 @@ void MclTracking::startAsyncLogger() {
                     }
                 } else {
                     // Sleep to prevent CPU hogging when queue is empty
-                    pros::delay(MSPT); 
+                    pros::delay(MIN_PAUSE); 
                 }
             }
         });
