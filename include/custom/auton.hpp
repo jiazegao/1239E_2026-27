@@ -9,4 +9,7 @@ void skills();
 void safe_skills();
 
 void left5pin();
+void leftElims();
+void leftAWP();
+
 void right5pin();

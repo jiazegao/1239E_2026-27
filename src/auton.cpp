@@ -41,25 +41,22 @@ void left5pin() {
     // Score first pin
     leftMotors.move(-15);
     rightMotors.move(-127);
-    // chassis.moveToPoint(43, 23.5, 1000, {.forwards = false, .maxSpeed = 70, .minSpeed = 40}, true);
-    pros::delay(250);
     setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
     // drop pin
-    pros::delay(750);
-    leftMotors.move(-50);
-    rightMotors.move(-30);
-    pros::delay(500);
+    pros::delay(1000);
+    leftMotors.move(-30);
+    rightMotors.move(-15);
     openClaw(150, 127);
     pros::delay(100);
     MclMain.setAllianceBaseScored(2, true);
 
     // Back up then grab second pin
-    chassis.moveToPoint(40, 12, 800, {}, true);
-    chassis.turnToPoint(23.5, 23.5, 500, {.forwards = false}, true);
+    chassis.moveToPoint(39, 11, 700, {}, true);
+    chassis.turnToPoint(23.5, 23.5, 400, {.forwards = false}, true);
     hardResetClaw();
-    setLift(LIFT_HEIGHTS[IDLE_HEIGHT] );  // drop pin
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);  // drop pin
 
-    chassis.moveToPoint(23.5, 23.5, 900, {.forwards = false, .maxSpeed = 35}, true);
+    chassis.moveToPoint(23.5, 23.5, 900, {.forwards = false, .maxSpeed = 40}, true);
     startClawIntake(127);
     pros::delay(200);
     openClaw(150, 127);
@@ -70,58 +67,250 @@ void left5pin() {
     MclMain.setPinAndCupDisability(3, true);
     setLift(LIFT_HEIGHTS[SECOND_STACK]);
     chassis.turnToHeading(260, 400, {}, true);
-    chassis.moveToPoint(47, 23.5, 1000, {.forwards = false, .maxSpeed = 60}, true);
-    pros::delay(700);
+    chassis.moveToPoint(47, 23.5, 1100, {.forwards = false, .maxSpeed = 75}, true);
+    pros::delay(600);
     setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
     pros::delay(500);
     openClaw(150, 127);
     reverseClawIntake(20);
 
     // Grab third pin
-    chassis.moveToPoint(38, 38, 1100, {}, true);
+    chassis.moveToPoint(37, 39, 900, {}, true);
     openClaw(150, 127);
     chassis.turnToPoint(47.5, 47.5, 500, {.forwards=false}, true);
-    chassis.moveToPoint(47.5, 47.5, 900, {.forwards = false, .maxSpeed = 40}, true);
+    chassis.moveToPoint(47.5, 47.5, 700, {.forwards = false, .maxSpeed = 40}, true);
     pros::delay(200);
     startClawIntake(127);
-    clawListen(47.5, 47.5, 8.8f, 1000, 100);
-    pros::delay(700);
+    clawListen(47.5, 47.5, 10.0f, 1000, 100);
+    pros::delay(500);
 
     // Score third pin
     MclMain.setPinAndCupDisability(2, true);
     setLift(LIFT_HEIGHTS[THIRD_STACK]);
-    chassis.turnToHeading(345, 500, {}, true);
-    chassis.moveToPoint(48, 23.5, 1200, {.forwards = false, .maxSpeed = 50}, true);
-    pros::delay(800);
+    chassis.turnToHeading(345, 300, {}, true);
+    chassis.moveToPoint(48, 23.5, 1000, {.forwards = false, .maxSpeed = 65}, true);
+    pros::delay(500);
     setLift(LIFT_HEIGHTS[FIRST_STACK]);
+    pros::delay(500);
+    openClaw(130, 127);
+    reverseClawIntake(20);
+
+    // Grab fourth pin
+    chassis.moveToPoint(51, 37, 600, {}, false);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    chassis.turnToPoint(63.5, 21.5, 500, {.forwards=false}, false);
+    leftMotors.move(-60);
+    rightMotors.move(-60);
+    startClawIntake(127);
+    pros::delay(500);
+    chassis.swingToHeading(280, lemlib::DriveSide::RIGHT, 300, {.minSpeed = 40}, false);
+    moveForward(-5, 300, 127, 80, true);
+    pros::delay(200);
+    closeClaw(127);
+    pros::delay(100);
+
+    // Score fourth pin
+    chassis.turnToPoint(47.5, -23.5, 400, {.forwards = false}, true);
+    chassis.moveToPoint(47.5, -23.5, 800, {.forwards = false}, true);
+    pros::delay(200);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+    chassis.moveToPoint(47.5, -23.5, 1200, {.forwards = false, .maxSpeed = 50}, true);
+    pros::delay(200);
+    setLift(800.0f);
+}
+
+void leftElims() {
+    // Initialize
+    chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
+    chassis.setPose(57, 6.75, 90);
+
+    closeClaw();
+    MclMain.setObstacles(&leftAutonObstacles, nullptr);
+    startMcl(57, 6.75, 90, true, false, false, false);
+    
+    // Toggle
+    enableLiftPID = true;     // lift PID holds the target height
+    setLift(LIFT_HEIGHTS[THIRD_STACK]); // THIRD_STACK
+    startClawIntake(80);  // start intaking the pin
+    pros::delay(700);
+
+    // Score first pin
+    leftMotors.move(-15);
+    rightMotors.move(-127);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    // drop pin
+    pros::delay(1000);
+    leftMotors.move(-30);
+    rightMotors.move(-15);
+    openClaw(150, 127);
+    pros::delay(100);
+    MclMain.setAllianceBaseScored(2, true);
+
+    // Back up then grab second pin
+    chassis.moveToPoint(39, 11, 700, {}, true);
+    chassis.turnToPoint(23.5, 23.5, 400, {.forwards = false}, true);
+    hardResetClaw();
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);  // drop pin
+
+    chassis.moveToPoint(23.5, 23.5, 900, {.forwards = false, .maxSpeed = 40}, true);
+    startClawIntake(127);
+    pros::delay(200);
+    openClaw(150, 127);
+    clawListen(23.5, 23.5, 10.0f, 1000, 100);
+    pros::delay(700);
+
+    // Score second pin
+    MclMain.setPinAndCupDisability(3, true);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+    chassis.turnToHeading(260, 400, {}, true);
+    chassis.moveToPoint(47, 23.5, 1100, {.forwards = false, .maxSpeed = 75}, true);
+    pros::delay(600);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    pros::delay(500);
+    openClaw(150, 127);
+    reverseClawIntake(20);
+
+    // Grab third pin
+    chassis.moveToPoint(37, 39, 900, {}, true);
+    openClaw(150, 127);
+    chassis.turnToPoint(47.5, 47.5, 500, {.forwards=false}, true);
+    chassis.moveToPoint(47.5, 47.5, 700, {.forwards = false, .maxSpeed = 40}, true);
+    pros::delay(200);
+    startClawIntake(127);
+    clawListen(47.5, 47.5, 10.0f, 1000, 100);
+    pros::delay(500);
+
+    // Score third pin
+    MclMain.setPinAndCupDisability(2, true);
+    setLift(LIFT_HEIGHTS[THIRD_STACK]);
+    chassis.turnToHeading(345, 300, {}, true);
+    chassis.moveToPoint(48, 23.5, 1000, {.forwards = false, .maxSpeed = 65}, true);
+    pros::delay(500);
+    setLift(LIFT_HEIGHTS[FIRST_STACK]);
+    pros::delay(500);
+    openClaw(130, 127);
+    reverseClawIntake(20);
+
+    // Grab fourth pin
+    chassis.moveToPoint(51, 37, 600, {}, false);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    chassis.turnToPoint(63.5, 21.5, 500, {.forwards=false}, false);
+    leftMotors.move(-60);
+    rightMotors.move(-60);
+    startClawIntake(127);
+    pros::delay(500);
+    chassis.swingToHeading(280, lemlib::DriveSide::RIGHT, 300, {.minSpeed = 40}, false);
+    moveForward(-5, 300, 127, 80, true);
+    pros::delay(200);
+    closeClaw(127);
+    pros::delay(100);
+
+    // Score fourth pin
+    chassis.turnToPoint(47.5, 23.5, 800, {.forwards = false}, true);
+    setLift(LIFT_HEIGHTS[FOURTH_STACK]);
+    chassis.moveToPoint(47.5, 23.5, 1200, {.forwards = false, .maxSpeed = 40}, true);
+    pros::delay(1200);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+}
+
+void leftAWP() {
+    // Initialize
+    chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
+    chassis.setPose(57, 6.75, 90);
+
+    closeClaw();
+    MclMain.setObstacles(&leftAutonObstacles, nullptr);
+    startMcl(57, 6.75, 90, true, false, false, false);
+    
+    // Toggle
+    enableLiftPID = true;     // lift PID holds the target height
+    setLift(LIFT_HEIGHTS[THIRD_STACK]); // THIRD_STACK
+    startClawIntake(80);  // start intaking the pin
+    pros::delay(700);
+
+    // Score first pin
+    leftMotors.move(-15);
+    rightMotors.move(-127);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    // drop pin
+    pros::delay(1000);
+    leftMotors.move(-30);
+    rightMotors.move(-15);
+    openClaw(150, 127);
+    pros::delay(100);
+    MclMain.setAllianceBaseScored(2, true);
+
+    // Back up then grab second pin
+    chassis.moveToPoint(39, 11, 800, {}, true);
+    chassis.turnToPoint(23.5, 23.5, 400, {.forwards = false}, true);
+    hardResetClaw();
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);  // drop pin
+
+    chassis.moveToPoint(23.5, 23.5, 900, {.forwards = false, .maxSpeed = 40}, true);
+    startClawIntake(127);
+    pros::delay(200);
+    openClaw(150, 127);
+    clawListen(23.5, 23.5, 10.0f, 1000, 100);
+    pros::delay(700);
+
+    // Score second pin
+    MclMain.setPinAndCupDisability(3, true);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+    chassis.turnToHeading(250, 400, {}, true);
+    chassis.moveToPoint(47, 24.0, 1100, {.forwards = false, .maxSpeed = 75}, true);
+    pros::delay(600);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
+    pros::delay(500);
+    openClaw(150, 127);
+    reverseClawIntake(20);
+
+    // Grab third pin
+    chassis.moveToPoint(37, 39, 900, {}, true);
+    openClaw(150, 127);
+    chassis.turnToPoint(47.5, 47.5, 500, {.forwards=false}, true);
+    chassis.moveToPoint(47.5, 47.5, 800, {.forwards = false, .maxSpeed = 40}, true);
+    pros::delay(200);
+    startClawIntake(127);
+    clawListen(47.5, 47.5, 10.0f, 1000, 100);
+    pros::delay(600);
+
+    // Score third pin
+    MclMain.setPinAndCupDisability(2, true);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+    chassis.turnToPoint(23.5, 47.5, 400, {.forwards = false}, true);
+    chassis.moveToPoint(23.5, 47.5, 1200, {.forwards = false, .maxSpeed = 65}, true);
+    pros::delay(600);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
     pros::delay(600);
     openClaw(130, 127);
     reverseClawIntake(20);
 
     // Grab fourth pin
-    chassis.moveToPoint(52, 37, 900, {}, false);
+    chassis.moveToPoint(47.5, 43.5, 900, {}, true);
+    chassis.turnToHeading(90, 400, {}, false);
+
+    MclMain.set_pose(RclMain.updateBotPose(&front_rcl).second, RclMain.updateBotPose(&left_rcl).second, chassis.getPose().theta);
+
+    chassis.turnToPoint(51, 41, 600, {.forwards = false}, false);
+    chassis.moveToPoint(51, 41, 800, {.forwards = false, .maxSpeed = 40}, false);
     setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
-    chassis.turnToPoint(63.5, 23.5, 700, {.forwards=false}, false);
-    leftMotors.move(-50);
-    rightMotors.move(-50);
-    closeClaw(127);
+    chassis.turnToPoint(63.5, 21.5, 500, {.forwards = false}, false);
+    leftMotors.move(-55);
+    rightMotors.move(-55);
     startClawIntake(127);
     pros::delay(500);
-    openClaw(100, 127);
-    pros::delay(100);
-    chassis.swingToHeading(280, lemlib::DriveSide::RIGHT, 500, {}, true);
-    pros::delay(400);
+    chassis.swingToHeading(280, lemlib::DriveSide::RIGHT, 300, {.minSpeed = 40}, false);
+    moveForward(-5, 300, 127, 80, true);
     closeClaw(127);
-    pros::delay(200);
+    pros::delay(300);
 
     // Score fourth pin
-    moveForward(2, 200, 127, 1, false);
-    chassis.turnToPoint(47.5, -23.5, 500, {.forwards = false}, true);
+    chassis.turnToPoint(47.5, -23.5, 400, {.forwards = false}, true);
     chassis.moveToPoint(47.5, -23.5, 800, {.forwards = false}, true);
     pros::delay(200);
     setLift(LIFT_HEIGHTS[SECOND_STACK]);
     chassis.moveToPoint(47.5, -23.5, 1200, {.forwards = false, .maxSpeed = 50}, true);
-    pros::delay(220);
+    pros::delay(200);
     setLift(800.0f);
 }
 

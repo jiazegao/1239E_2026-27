@@ -48,7 +48,7 @@ void autonomous() {
 	// hardResetClaw();
 	clawGrippersMotor.set_zero_position(13.0);
 	// runAuton();
-	skills();
+	leftAWP();
 }
 
 void opcontrol() {
