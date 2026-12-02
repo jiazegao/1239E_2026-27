@@ -13,3 +13,5 @@ void leftElims();
 void leftAWP();
 
 void right5pin();
+
+void soloAWP();

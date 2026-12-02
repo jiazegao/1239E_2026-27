@@ -236,5 +236,14 @@ inline std::vector<Line_> rightAutonObstacles = {
     {{72.0, 30.0}, {72.0, -72.0}}
 };
 
+inline std::vector<Line_> soloAWPObstacles = {
+    {{-72.0f, 72.0f}, {-72.0f, -72.0f}},
+    {{-72.0f, -72.0f}, {72.0f, -72.0f}},
+    {{72.0f, -72.0f}, {-72.0f, 72.0f}},
+    {{-72.0f, 72.0f}, {-23.5f, 72.0f}},
+    {{-23.5f, 72.0f}, {-23.5f, 23.5f}}
+};
+
+
 // Disable Line
 // inline Line_Obstacle disableLine(-72.0, 72.0, 72.0, -72.0);
