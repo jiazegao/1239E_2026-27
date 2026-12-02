@@ -21,7 +21,7 @@ class MclTracking {
 private:
 
     // --- Configuration Constants ---
-    static constexpr int PARTICLE_COUNT = 1024;
+    static constexpr int PARTICLE_COUNT = 2048;
     static constexpr float INV_PARTICLE_COUNT = 1.0f / PARTICLE_COUNT;
     static constexpr float RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.5f;
     static constexpr float CRITICAL_RESAMPLE_THRESHOLD = PARTICLE_COUNT * 0.25f;
@@ -29,7 +29,7 @@ private:
     static constexpr float MAX_VELO_RESAMPLE = 40.0f;
     static constexpr int LOG_AMOUNT = 1;
     static constexpr int LOG_RATIO = PARTICLE_COUNT / LOG_AMOUNT;
-    static constexpr float PARTICLE_VALID_BOUND = FIELD_HALF_LENGTH - 6.0f;
+    static constexpr float PARTICLE_VALID_BOUND = FIELD_HALF_LENGTH - 5.0f;
     static constexpr float NON_WALL_Z_MULTIPLIER = 1.0f;
     static constexpr float WALL_ANGLE_COS_SQR_THRESHOLD = 0.5868f; // Rays > 40 degrees are kept
 

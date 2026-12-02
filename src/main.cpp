@@ -48,7 +48,7 @@ void autonomous() {
 	// hardResetClaw();
 	clawGrippersMotor.set_zero_position(13.0);
 	// runAuton();
-	leftAWP();
+	left5pin();
 }
 
 void opcontrol() {
@@ -58,7 +58,7 @@ void opcontrol() {
 	//startBrainFBDisplay();
 
 	hardResetClaw();
-	resetLift();
+	// resetLift();
 
 	while (true) {
 
