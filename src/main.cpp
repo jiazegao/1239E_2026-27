@@ -19,11 +19,11 @@ void initialize() {
     chassis.setPose(0, 0, 0);
 	pros::lcd::initialize();
 
-	//init_auton_selector();
+	init_auton_selector();
 	initControllerDisplay();
 	initLog();	// Critical; DO NOT REMOVE
 	initLiftPID();
-	//initBrainDisplay();
+	initBrainDisplay();
 
 	// Override gearset for 5.5 motors
 	leftMotors.set_gearing(pros::MotorGears::green, 0);
@@ -55,7 +55,7 @@ void opcontrol() {
 
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_COAST);
 	enableLiftPID = false;
-	//startBrainFBDisplay();
+	startBrainFBDisplay();
 
 	hardResetClaw();
 	resetLift();
