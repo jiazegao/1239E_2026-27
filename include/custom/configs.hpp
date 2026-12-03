@@ -81,6 +81,9 @@ inline pros::Motor clawGrippersMotor(18, pros::MotorGearset::green);
 inline pros::Motor clawIntakeMotor(-16, pros::MotorGearset::green);
 inline lemlib::PID liftPID(1.2, 0.0, 0.5);
 
+// Pneumatics
+inline pros::adi::Pneumatics wedge('A', false);  // single-acting, starts retracted
+
 inline lemlib::Drivetrain drivetrain(&leftMotors,
                               &rightMotors,
                               11.413500,

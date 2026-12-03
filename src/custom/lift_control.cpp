@@ -186,11 +186,11 @@ void updateLiftMotors() {
     prevShift = shift;
     if (shift) return;  // ignore other buttons while the combo is held
 
-    // DOWN lift at set "passive" toggle height
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
-        liftOnPID = true;
-        setLift(passive_height);
-    }
+    // DOWN toggles the wedge (once per press)
+    static bool prevDown = false;
+    bool down = controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
+    if (down && !prevDown) wedge.toggle();
+    prevDown = down;
     //L2 reset lift spin intake, spin claw roller intake,
     // rotate grippers to grab position, keep claw rollers intaking at 50 rpm until L1,
     // or B are pressed
