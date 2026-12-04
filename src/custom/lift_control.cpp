@@ -167,7 +167,7 @@ void clawListen(float target_x, float target_y, float distance, int timeout_ms, 
 }
 
 float passive_height = 0.0;
-bool liftOnPID = false;
+bool liftOnPID = true;  // teleop: PID holds the lift unless the driver is using R1/R2
 
 void updateLiftMotors() {
 
@@ -185,6 +185,16 @@ void updateLiftMotors() {
     }
     prevShift = shift;
     if (shift) return;  // ignore other buttons while the combo is held
+
+    // UP -> PID drives the lift to TOGGLE_STACK height (once per press)
+    static bool prevUp = false;
+    bool up = controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP);
+    if (up && !prevUp) {
+        if (liftResetting) liftResetAbort = true;  // cancel a reset in progress
+        setLift(TOGGLE_STACK);
+        liftOnPID = true;
+    }
+    prevUp = up;
 
     // DOWN toggles the wedge (once per press)
     static bool prevDown = false;
@@ -251,7 +261,17 @@ void updateLiftMotors() {
         else return;  // reset task owns the lift right now
     }
 
-    if (r1 || r2) liftOnPID = false;
+    // Manual R1/R2 drives the lift directly. On release, the PID takes over
+    // and holds the lift at the height where the driver let go.
+    static bool prevManual = false;
+    bool manual = r1 || r2;
+    if (manual) liftOnPID = false;
+    else if (prevManual) {
+        liftTargetHeight = clampLiftTarget(liftMotors.get_position_all()[0]);
+        liftMaxSpeed = 127.0f;
+        liftOnPID = true;
+    }
+    prevManual = manual;
     enableLiftPID = liftOnPID;
     if (r2) lowerLift(bothLiftMotorsInstalled() ? 76 : 127);
     else if (r1) raiseLift();

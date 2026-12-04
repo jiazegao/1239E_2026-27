@@ -56,7 +56,8 @@ void opcontrol() {
 	//startBrainFBDisplay();
 
 	hardResetClaw();
-	resetLift();
+	setLift(0.0f, 127.0f);	// full speed for teleop PID hold (auton may have lowered it)
+	resetLift();			// PID takes over and holds bottom once the reset finishes
 
 	while (true) {
 
