@@ -19,7 +19,7 @@ void initialize() {
     chassis.setPose(0, 0, 0);
 	pros::lcd::initialize();
 
-	//init_auton_selector();
+	init_auton_selector();
 	initControllerDisplay();
 	initLog();	// Critical; DO NOT REMOVE
 	initLiftPID();
@@ -45,10 +45,8 @@ void autonomous() {
 	enableLiftPID = true;
 
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
-	// hardResetClaw();
 	clawGrippersMotor.set_zero_position(13.0);
-	// runAuton();
-	left4pinElims();
+	runAuton();
 }
 
 void opcontrol() {
