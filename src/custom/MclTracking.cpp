@@ -513,6 +513,16 @@ void MclTracking::update_weights() {
             sensor_status[i] = SENSOR_OUT_OF_RANGE;
             continue;
         }
+        if (i == DISTSENSORS::BACK && sensor_readings_mm[i] < 200) {
+            valid_sensors[i] = false;
+            sensor_status[i] = SENSOR_OUT_OF_RANGE;
+            continue;
+        }
+        if (i == DISTSENSORS::FRONT && sensor_readings_mm[i] < 200 && sensor_object_sizes[i] < 25) {
+            valid_sensors[i] = false;
+            sensor_status[i] = SENSOR_OUT_OF_RANGE;
+            continue;
+        }
         // Case #3: Invalid confidence
         if (sensor_readings_mm[i] > 200 && sensor_confs[i] < CONFIDENCE_THRESHOLD)  {
             valid_sensors[i] = false;

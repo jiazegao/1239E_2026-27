@@ -48,7 +48,7 @@ void autonomous() {
 	// hardResetClaw();
 	clawGrippersMotor.set_zero_position(13.0);
 	// runAuton();
-	leftAWP();
+	left4pinElims();
 }
 
 void opcontrol() {
@@ -59,18 +59,6 @@ void opcontrol() {
 
 	hardResetClaw();
 	resetLift();
-
-	// Brain screen printing runs in its own low-priority task, NOT in the drive loop.
-	static pros::Task* screenTask = nullptr;
-	if (screenTask == nullptr) {
-		screenTask = new pros::Task([](){
-			while (true) {
-				pros::lcd::print(0, "Heading: %f", chassis.getPose().theta);
-				pros::lcd::print(1, "Lift Deg: %f", liftMotors.get_position_all()[0]);
-				pros::delay(100);
-			}
-		}, TASK_PRIORITY_MIN, TASK_STACK_DEPTH_DEFAULT, "brain_screen");
-	}
 
 	while (true) {
 
