@@ -982,79 +982,75 @@ void skills() {
     chassis.setPose(57, 6.75, 90);
 
     closeClaw();
-    MclMain.setObstacles(&leftAutonObstacles, nullptr);
     startMcl(57, 6.75, 90, true, false, false, false);
     
     // Toggle
     enableLiftPID = true;     // lift PID holds the target height
-    setLift(LIFT_HEIGHTS[FOURTH_STACK]);
+    setLift(LIFT_HEIGHTS[THIRD_STACK]);
     startClawIntake(80);  // start intaking the pin
-    pros::delay(750);
+    pros::delay(700);
 
     // Score first pin
-    leftMotors.move(-18);
+    leftMotors.move(-15);
     rightMotors.move(-127);
-    setLift(LIFT_HEIGHTS[GRAB_HEIGHT]);
+    // chassis.moveToPoint(43, 23.5, 1000, {.forwards = false, .maxSpeed = 70, .minSpeed = 40}, true);
+    pros::delay(550);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT], 60);
     // drop pin
-    pros::delay(800);
-    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
-    openClaw(150, 127);
-    pros::delay(200);
+    pros::delay(450);
     leftMotors.move(-50);
-    rightMotors.move(-15);
-    pros::delay(350);
+    rightMotors.move(-30);
+    pros::delay(750);
+    openClaw(150, 127);
+    reverseClawIntake(20);
+    pros::delay(200);
     MclMain.setAllianceBaseScored(2, true);
 
     // Back up then grab second pin
-    chassis.moveToPoint(35, 14, 500, {}, true);
-    pros::delay(250);
+    chassis.moveToPoint(37, 12, 900, {}, true);
+    chassis.turnToPoint(23.5, 23.5, 500, {.forwards = false}, true);
     hardResetClaw();
-    chassis.turnToPoint(23.5, 23.5, 450, {.forwards = false}, true);
-    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
-    pros::delay(270);
-    openClaw(150, 127);
-    startClawIntake(127);
+    setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);  // drop pin
 
-    chassis.moveToPoint(23.5, 23.5, 600, {.forwards = false, .maxSpeed = 50}, true);
-    pros::delay(100);
-    clawListen(23.5, 23.5, 12.0f, 1000, 100);
-    pros::delay(500);
+    chassis.moveToPoint(23.5, 23.5, 1100, {.forwards = false, .maxSpeed = 35}, true);
+    startClawIntake(127);
+    pros::delay(200);
+    openClaw(150, 127);
+    clawListen(23.5, 23.5, 11.0f, 1000, 100);
+    pros::delay(900);
 
     // Score second pin
     MclMain.setPinAndCupDisability(3, true);
-    chassis.turnToHeading(240, 400, {}, true);
-    chassis.moveToPoint(47, 23.5, 500, {.forwards = false}, true);
-    setLift(LIFT_HEIGHTS[FIRST_STACK]);
-    chassis.moveToPoint(47, 23.5, 800, {.forwards = false, .maxSpeed = 60}, true);
-    pros::delay(400);
+    setLift(LIFT_HEIGHTS[SECOND_STACK]);
+    chassis.turnToHeading(250, 500, {}, true);
+    chassis.moveToPoint(47, 24, 1500, {.forwards = false, .maxSpeed = 60}, true);
+    pros::delay(1200);
     setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
-    pros::delay(300);
+    pros::delay(500);
     openClaw(150, 127);
     reverseClawIntake(20);
-    pros::delay(100);
 
     // Grab third pin
-    chassis.moveToPoint(38, 38, 800, {}, true);
-    pros::delay(300);
+    chassis.moveToPoint(38, 38, 1400, {}, true);
     openClaw(150, 127);
-    chassis.turnToPoint(47.5, 47.5, 450, {.forwards=false}, true);
-    chassis.moveToPoint(47.5, 47.5, 600, {.forwards = false, .maxSpeed = 50}, true);
-    pros::delay(100);
+    chassis.turnToPoint(47.5, 47.5, 500, {.forwards=false}, true);
+    chassis.moveToPoint(47.5, 47.5, 900, {.forwards = false, .maxSpeed = 40}, true);
+    pros::delay(200);
     startClawIntake(127);
-    clawListen(47.5, 47.5, 12.0f, 1000, 100);
-    pros::delay(500);
+    clawListen(47.5, 47.5, 11.0f, 1000, 100);
+    pros::delay(700);
 
     // Score third pin
     MclMain.setPinAndCupDisability(2, true);
-    setLift(LIFT_HEIGHTS[SECOND_STACK]);
-    chassis.turnToHeading(345, 300, {}, true);
-    chassis.moveToPoint(47.5, 23.5, 1300, {.forwards = false, .maxSpeed = 60}, true);
-    pros::delay(700);
+    setLift(LIFT_HEIGHTS[THIRD_STACK]);
+    chassis.turnToHeading(345, 500, {}, true);
+    chassis.moveToPoint(48, 23.5, 1200, {.forwards = false, .maxSpeed = 50}, true);
+    pros::delay(800);
     setLift(LIFT_HEIGHTS[FIRST_STACK]);
     pros::delay(600);
-    openClaw(150, 127);
+    openClaw(130, 127);
     reverseClawIntake(20);
-    pros::delay(100);
+    pros::delay(300);
 
     // Grab & score fourth and fifth
     std::pair<LIFT_STAGES, LIFT_STAGES> lift_height_config_1[2] = {
@@ -1084,7 +1080,7 @@ void skills() {
         pros::delay(1200);
         setLift(LIFT_HEIGHTS[heights.second]);
         pros::delay(300);
-        openClaw(130, 200);
+        openClaw(130, 127);
         reverseClawIntake(20);
         pros::delay(100);
     }
@@ -1119,7 +1115,7 @@ void skills() {
         pros::delay(900);
         setLift(LIFT_HEIGHTS[heights.second]);
         pros::delay(300);
-        openClaw(130, 200);
+        openClaw(130, 127);
         reverseClawIntake(20);
         pros::delay(100);
         MclMain.setAllianceBaseScored(3, true);
@@ -1155,7 +1151,7 @@ void skills() {
     pros::delay(1000);
     setLift(LIFT_HEIGHTS[IDLE_HEIGHT]);
     pros::delay(600);
-    openClaw(130, 200);
+    openClaw(130, 127);
     reverseClawIntake(20);
     pros::delay(100);
 }
