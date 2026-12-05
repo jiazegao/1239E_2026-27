@@ -36,7 +36,7 @@ void openClaw(float angle, int velocity) {
 }
 void closeClaw(int velocity) {
     if (!clawHomed) return;
-    clawGrippersMotor.move_absolute(0, velocity);
+    clawGrippersMotor.move_absolute(-100, velocity);
 }
 void stopClaw() {
     if (!clawHomed) return;
@@ -99,12 +99,12 @@ static float clampLiftTarget(float t) {
 }
 
 void setLift(LIFT_STAGES newTargetEnum, float newMaxSpeed) {
-    liftTargetHeight = clampLiftTarget(LIFT_HEIGHTS[newTargetEnum]);
+    liftTargetHeight = clampLiftTarget(bothLiftMotorsInstalled() ? LIFT_HEIGHTS[newTargetEnum]*0.5f : LIFT_HEIGHTS[newTargetEnum]);
     liftMaxSpeed = newMaxSpeed;
 }
 
 void setLift(float newTargetInch, float newMaxSpeed) {
-    liftTargetHeight = clampLiftTarget(newTargetInch);
+    liftTargetHeight = clampLiftTarget(bothLiftMotorsInstalled() ? newTargetInch*0.5f : newTargetInch);
     liftMaxSpeed = newMaxSpeed;
 }
 
