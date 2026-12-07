@@ -172,11 +172,11 @@ bool liftOnPID = true;  // teleop: PID holds the lift unless the driver is using
 
 void updateLiftMotors() {
 
-    // EMERGENCY: UP + X together -> hard reset claw and lift to the bottom.
+    // EMERGENCY: LEFT + A together -> hard reset claw and lift to the bottom.
     // Fires once per press (holding it won't restart the reset over and over).
     static bool prevShift = false;
-    bool shift = controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP) &&
-                 controller.get_digital(pros::E_CONTROLLER_DIGITAL_X);
+    bool shift = controller.get_digital(pros::E_CONTROLLER_DIGITAL_LEFT) &&
+                 controller.get_digital(pros::E_CONTROLLER_DIGITAL_A);
     if (shift && !prevShift) {
         stopClawIntake();
         stopFrontIntake();

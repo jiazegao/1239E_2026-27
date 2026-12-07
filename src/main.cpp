@@ -49,9 +49,9 @@ void autonomous() {
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
 	clawGrippersMotor.set_zero_position(13.0);
 	// left5pinAWP();
-	left5pinElims();
+	//left5pinElims();
 	// right4pin();
-	// runAuton();
+	 runAuton();
 }
 
 void opcontrol() {
