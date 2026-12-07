@@ -1,4 +1,5 @@
 #include "custom/lift_control.hpp"
+#include "auton_selector.hpp"
 #include "custom/configs.hpp"
 #include <atomic>
 #include <queue>
@@ -67,7 +68,7 @@ float liftMaxSpeed = 127.0f;
 void initLiftPID() {
 
     if (bothLiftMotorsInstalled()) {
-		liftPID.kP = 1.0;
+		liftPID.kP = 1.2;
 		liftPID.kD = 0.5;
 	}
 
@@ -99,12 +100,12 @@ static float clampLiftTarget(float t) {
 }
 
 void setLift(LIFT_STAGES newTargetEnum, float newMaxSpeed) {
-    liftTargetHeight = clampLiftTarget(bothLiftMotorsInstalled() ? LIFT_HEIGHTS[newTargetEnum]*0.5f : LIFT_HEIGHTS[newTargetEnum]);
+    liftTargetHeight = clampLiftTarget((bothLiftMotorsInstalled() || runningSkills) ? LIFT_HEIGHTS[newTargetEnum]*0.5f : LIFT_HEIGHTS[newTargetEnum]);
     liftMaxSpeed = newMaxSpeed;
 }
 
 void setLift(float newTargetInch, float newMaxSpeed) {
-    liftTargetHeight = clampLiftTarget(bothLiftMotorsInstalled() ? newTargetInch*0.5f : newTargetInch);
+    liftTargetHeight = clampLiftTarget((bothLiftMotorsInstalled() || runningSkills) ? newTargetInch*0.5f : newTargetInch);
     liftMaxSpeed = newMaxSpeed;
 }
 
