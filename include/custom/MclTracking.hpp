@@ -228,10 +228,10 @@ private:
     static constexpr Pose sensor_mounts[SENSOR_COUNT] = {
         // x (fwd/back), y (left/right), theta (angle sensor is pointing)
         // Front, Back, Left, Right, Back Left, Back Right
-        {2.754921f, 6.500079f, 0.0},
-        {-5.374094f, -4.756890f, std::numbers::pi},
-        {0.289449f, 6.759719f, std::numbers::pi/2},
-        {0.289449f, -6.759720f, std::numbers::pi*3/2},
+        {2.754921f, 6.510890f, 0.0},
+        {-5.374094f, -4.243109f, std::numbers::pi},
+        {-4.256890f, 6.757952f, std::numbers::pi/2},
+        {-4.256890f, -6.757952f, std::numbers::pi*3/2},
         {-5.833577f, 6.104867f, std::numbers::pi*3/4},
         {-5.833577f, -6.104868f, std::numbers::pi*5/4}
     };

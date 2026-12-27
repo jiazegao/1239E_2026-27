@@ -168,27 +168,27 @@ inline std::array<pros::Distance*, 6> DISTANCE_COLLECTION = {&front_dist, &back_
 
 // Rcl setup
 /*front
-2.754921 forward, 6.500079 left, 3.327301 high
+2.754921 forward, 6.510890 left, 5.327048 high
 
 left
-0.289449 forward, 6.759719 left, 2.077872 high
+4.256890 back, 6.757952 left, 5.525000 high
 
 backLeft
 5.833577 back, 6.104867 left, 5.525000 high, 45deg angle facing back left corner
 
 back
-5.374094 back, 4.756890 right, 3.025004 high
+5.374094 back, 4.243109 right, 5.525003 high
 
 backRight
 5.833577 back, 6.104868 right, 5.525000 high, 45deg angle facing back right corner
 
 right
-0.289449 forward, 6.759720 right, 2.077872 high 
+4.256890 back, 6.757952 right, 5.525000 high 
 */
-inline RclSensor front_rcl(&front_dist, -6.500079, 2.754921, 0.0, 15.0);
-inline RclSensor back_rcl(&back_dist, 4.756890, -5.374094, 180.0, 15.0);
-inline RclSensor left_rcl(&left_dist, -6.759720, 0.289449, 270.0, 15.0);
-inline RclSensor right_rcl(&right_dist, 6.759720, 0.289449, 90.0, 15.0);
+inline RclSensor front_rcl(&front_dist, -6.510890, 2.754921, 0.0, 15.0);
+inline RclSensor back_rcl(&back_dist, 4.243109, -5.374094, 180.0, 15.0);
+inline RclSensor left_rcl(&left_dist, -6.757952, -4.256890, 270.0, 15.0);
+inline RclSensor right_rcl(&right_dist, 6.757952, -4.256890, 90.0, 15.0);
 inline RclSensor back_left_rcl(&back_left_dist, -6.104867, -5.833577, 225.0, 15.0);
 inline RclSensor back_right_rcl(&back_right_dist, 6.104868, -5.833577, 135.0, 15.0);
 
