@@ -15,21 +15,28 @@
 #include "custom/lift_control.hpp"
 
 void initialize() {
-	// pros::lcd::initialize();
     chassis.calibrate();
     chassis.setPose(0, 0, 0);
+	pros::lcd::initialize();
 
 	init_auton_selector();
 	initControllerDisplay();
 	initLog();	// Critical; DO NOT REMOVE
-	initEffectorPID();
 	initLiftPID();
 	//initBrainDisplay();
 
-	effectorRotateMotor.set_encoder_units(pros::MotorEncoderUnits::degrees);
-	liftMotors.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-	liftMotors.set_encoder_units(pros::MotorEncoderUnits::degrees);
-	liftMotors.set_zero_position(0.0);
+	// Override gearset for 5.5 motors
+	leftMotors.set_gearing(pros::MotorGears::green, 0);
+	rightMotors.set_gearing(pros::MotorGears::green, 0);
+
+	leftMotors.set_encoder_units_all(pros::MotorEncoderUnits::degrees);
+	rightMotors.set_encoder_units_all(pros::MotorEncoderUnits::degrees);
+
+	liftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+	liftMotors.set_encoder_units_all(pros::MotorEncoderUnits::degrees);
+	liftMotors.set_zero_position_all(0.0);
+
+	clawGrippersMotor.set_brake_mode(pros::MotorBrake::hold);
 }
 
 void disabled() {}
@@ -38,19 +45,24 @@ void competition_initialize() {}
 
 void autonomous() {
 	enableLiftPID = true;
+
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
-	
-	hardResetEffector();
-	// left30();
-	skills();
-	
+	clawGrippersMotor.set_zero_position(13.0);
+	// left5pinAWP();
+	// left5pinElims();
+	// right4pinElims();
+	 runAuton();
 }
 
 void opcontrol() {
 
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_COAST);
 	enableLiftPID = false;
-	startBrainFBDisplay();
+	//startBrainFBDisplay();
+
+	hardResetClaw();
+	setLift(0.0f, 127.0f);	// full speed for teleop PID hold (auton may have lowered it)
+	resetLift();			// PID takes over and holds bottom once the reset finishes
 
 	while (true) {
 

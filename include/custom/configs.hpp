@@ -71,31 +71,35 @@ inline pros::Controller controller(pros::E_CONTROLLER_MASTER);
 inline pros::Controller partner_controller(pros::E_CONTROLLER_PARTNER);
 
 // Motors
-inline pros::MotorGroup leftMotors({10, 9}, pros::MotorGearset::blue);
-inline pros::MotorGroup rightMotors({-19, -17}, pros::MotorGearset::blue);
-inline pros::MotorGroup liftMotors({-7, 21}, pros::MotorGearset::blue);
-inline pros::Motor frontIntakeMotor(20, pros::MotorGearset::blue);
-inline pros::Motor effectorIntakeMotor(-5, pros::MotorGearset::green);
-inline pros::Motor effectorRotateMotor(-4, pros::MotorGearset::green);
-inline lemlib::PID effectorPID(1.2, 0.0, 0.5);
+inline pros::MotorGroup leftMotors({-15, -14, -13}, pros::MotorGearset::blue);
+inline pros::MotorGroup rightMotors({8, 7, 10}, pros::MotorGearset::blue);
+inline pros::MotorGroup liftMotors({-19, 20}, pros::MotorGearset::blue);  // 19 first: always plugged in, used for position/velocity. 20 = skills only
+inline pros::Motor liftMotor19(-19, pros::MotorGearset::blue);
+inline pros::Motor liftMotor20(20, pros::MotorGearset::blue);
+inline pros::Motor frontIntakeMotor(17, pros::MotorGearset::blue);
+inline pros::Motor clawGrippersMotor(18, pros::MotorGearset::green);
+inline pros::Motor clawIntakeMotor(-16, pros::MotorGearset::green);
 inline lemlib::PID liftPID(1.2, 0.0, 0.5);
+
+// Pneumatics
+inline pros::adi::Pneumatics wedge('A', false);  // single-acting, starts retracted
 
 inline lemlib::Drivetrain drivetrain(&leftMotors,
                               &rightMotors,
-                              10.400,
-                              3.25,
-                              360,
+                              11.413500,
+                              2.75,
+                              450,
                               2
 );
 
 // IMU
-inline ScaledIMU imu(16, 360.0, 360.91); // Adjust actual_reading based on your IMU's behavior
-
-// Optical
-inline pros::Optical frontOptic(3);
+inline ScaledIMU imu(6, 360.0, 354.343); // Adjust actual_reading based on your IMU's behavior
 
 // Odometry
-inline lemlib::OdomSensors sensors( nullptr,
+inline pros::Rotation vertRotation(-9);
+inline lemlib::TrackingWheel vertPod(&vertRotation, 2.75, 0);
+
+inline lemlib::OdomSensors sensors( &vertPod,
                                     nullptr,
                                     nullptr,
                                     nullptr,
@@ -150,23 +154,46 @@ inline lemlib::Chassis chassis( drivetrain, // drivetrain settings
 );
 
 // Distance
-enum DISTSENSORS {FRONT_L, FRONT_R, LEFT, BACK, RIGHT};
-inline pros::Distance frontL_dist(1);
-inline pros::Distance frontR_dist(8);
-inline pros::Distance left_dist(18);
-inline pros::Distance back_dist(2);
-inline pros::Distance right_dist(3);
+enum DISTSENSORS {FRONT, BACK, LEFT, RIGHT, BACK_LEFT, BACK_RIGHT};
+// No distance sensors mounted right now -> all on tempPort. Real ports in comments.
+inline bool distanceSensorsEnabled = true;  // set true once distance sensors are mounted
+inline pros::Distance front_dist(2);
+inline pros::Distance back_dist(21);
+inline pros::Distance left_dist(3);
+inline pros::Distance right_dist(5);
+inline pros::Distance back_left_dist(4);
+inline pros::Distance back_right_dist(11);
 
-inline std::array<pros::Distance*, 5> DISTANCE_COLLECTION = {&frontL_dist, &frontR_dist, &left_dist, &back_dist, &right_dist};
+inline std::array<pros::Distance*, 6> DISTANCE_COLLECTION = {&front_dist, &back_dist, &left_dist, &right_dist, &back_left_dist, &back_right_dist};
 
 // Rcl setup
-inline RclSensor frontL_rcl(&frontL_dist, -5.6937585, 4.656207, 0, 15.0);
-inline RclSensor frontR_rcl(&frontR_dist, 5.6937585, 4.656207, 0, 15.0);
-inline RclSensor left_rcl(&left_dist, -5.857102, -2.999773, 270.0, 15.0);
-inline RclSensor back_rcl(&back_dist, -5.6937585, -0.920094, 180.0, 15.0);
-inline RclSensor right_rcl(&right_dist, 5.857102, -2.999773, 90.0, 15.0);
+/*front
+2.754921 forward, 6.510890 left, 5.327048 high
+
+left
+4.256890 back, 6.757952 left, 5.525000 high
+
+backLeft
+5.833577 back, 6.104867 left, 5.525000 high, 45deg angle facing back left corner
+
+back
+5.374094 back, 4.243109 right, 5.525003 high
+
+backRight
+5.833577 back, 6.104868 right, 5.525000 high, 45deg angle facing back right corner
+
+right
+4.256890 back, 6.757952 right, 5.525000 high 
+*/
+inline RclSensor front_rcl(&front_dist, -6.510890, 2.754921, 0.0, 15.0);
+inline RclSensor back_rcl(&back_dist, 4.243109, -5.374094, 180.0, 15.0);
+inline RclSensor left_rcl(&left_dist, -6.757952, -4.256890, 270.0, 15.0);
+inline RclSensor right_rcl(&right_dist, 6.757952, -4.256890, 90.0, 15.0);
+inline RclSensor back_left_rcl(&back_left_dist, -6.104867, -5.833577, 225.0, 15.0);
+inline RclSensor back_right_rcl(&back_right_dist, 6.104868, -5.833577, 135.0, 15.0);
+
 inline RclTracking RclMain(&chassis, 1, false, 0.5, 4.0, 200.0, 6.0, 50);
-inline MclTracking MclMain(&chassis, &drivetrain, DISTANCE_COLLECTION, {nullptr, 0.0, 0.0}, {nullptr, 0.0, 0.0}, 0, 0, 0, true);
+inline MclTracking MclMain(&chassis, &drivetrain, DISTANCE_COLLECTION, {&vertRotation, 2.75, 0.0}, {nullptr, 0.0, 0.0}, 0, 0, 0, true);
 
 enum MCL_Log_Format {DISABLED, SDCARD, SCREEN};
 inline MCL_Log_Format mclLogType = SDCARD;
@@ -185,19 +212,41 @@ inline Circle_Obstacle alliance_base2(47.0, 23.5, 4.0);
 inline Circle_Obstacle alliance_base3(-23.5, -47.0, 4.0);
 inline Circle_Obstacle alliance_base4(-47.0, -23.5, 4.0);
 
+// Match loaders: 4" boxes on the left and right walls, same as match_loaders in MclTracking.hpp.
+// Radius leaves the same 1.5" margin past the flat sides as the base circles.
+inline Circle_Obstacle match_loader1(68.5, 58.75, 3.5);    // top right
+inline Circle_Obstacle match_loader2(-68.5, 58.75, 3.5);   // top left
+inline Circle_Obstacle match_loader3(-68.5, -58.75, 3.5);  // bottom left
+inline Circle_Obstacle match_loader4(68.5, -58.75, 3.5);   // bottom right
+
 inline std::vector<Line_> leftAutonObstacles = {
-    {{-72.0, 72.0}, {32.0, -32.0}},
-    {{32.0, 32.0}, {-72.0, -72.0}},
-    {{32.0, -32.0}, {32.0, -72.0}},
-    {{32.0, 32.0}, {32.0, 72.0}}
+    {{-72.0, 72.0}, {30.0, -30.0}},
+    {{30.0, 30.0}, {-72.0, -72.0}},
+    {{30.0, -30.0}, {30.0, -72.0}},
+    {{30.0, 30.0}, {30.0, 72.0}},
+    {{-72.0, 72.0}, {30.0, 72.0}},
+    {{-72.0, 72.0}, {-72.0, -72.0}},
+    {{-72.0, -72.0}, {30.0, -72.0}}
 };
 
 inline std::vector<Line_> rightAutonObstacles = {
-    {{-72.0, -72.0}, {32.0, 32.0}},
-    {{32.0, 32.0}, {72.0, 32.0}},
-    {{72.0, -72.0}, {-32.0, 32.0}},
-    {{-32.0, 32.0}, {-72.0, 32.0}}
+    {{-72.0, -72.0}, {30.0, 30.0}},
+    {{30.0, 30.0}, {72.0, 30.0}},
+    {{-72.0, 30.0}, {-30.0, 30.0}},
+    {{-30.0, 30.0}, {72.0, -72.0}},
+    {{-72.0, 30.0}, {-72.0, -72.0}},
+    {{-72.0, -72.0}, {72.0, -72.0}},
+    {{72.0, 30.0}, {72.0, -72.0}}
 };
+
+inline std::vector<Line_> soloAWPObstacles = {
+    {{-72.0f, 72.0f}, {-72.0f, -72.0f}},
+    {{-72.0f, -72.0f}, {72.0f, -72.0f}},
+    {{72.0f, -72.0f}, {-72.0f, 72.0f}},
+    {{-72.0f, 72.0f}, {-23.5f, 72.0f}},
+    {{-23.5f, 72.0f}, {-23.5f, 23.5f}}
+};
+
 
 // Disable Line
 // inline Line_Obstacle disableLine(-72.0, 72.0, 72.0, -72.0);

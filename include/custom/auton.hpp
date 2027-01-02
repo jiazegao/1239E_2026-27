@@ -4,13 +4,20 @@
 #include "custom/configs.hpp"
 #include "custom/util_funcs.hpp"
 
-void left40();
-void left30();
-void left3_1();
-void right2_1();
-void right40();
-void right30();
-void right3_1();
-void alliance1pin();
-
+void testPid();
 void skills();
+void safe_skills();
+
+void left5pin();
+void left5pinElims();
+void left5pinAWP();
+void left4pin();
+void left4pinElims();
+
+void right5pin();
+void right5pinElims();
+void right5pinAWP();
+void right4pin();
+void right4pinElims();
+
+void soloAWP();

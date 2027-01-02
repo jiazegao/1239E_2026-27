@@ -1,4 +1,5 @@
 #include "custom/lift_control.hpp"
+#include "auton_selector.hpp"
 #include "custom/configs.hpp"
 #include <atomic>
 #include <queue>
@@ -17,204 +18,263 @@ void reverseFrontIntake(int velocity) {
     frontIntakeMotor.move(-velocity);
 }
 void stopFrontIntake() {
-    frontIntakeMotor.move(0);
+    frontIntakeMotor.brake();
 }
 
-void startEffectorIntake(int velocity) {
-    effectorIntakeMotor.move_velocity(velocity);
+void startClawIntake(int velocity_rpm) {
+    clawIntakeMotor.move_velocity(velocity_rpm);
 }
-void reverseEffectorIntake(int velocity) {
-    effectorIntakeMotor.move_velocity(-velocity);
+void reverseClawIntake(int velocity_rpm) {
+    clawIntakeMotor.move_velocity(-velocity_rpm);
 }
-void stopEffectorIntake() {
-    effectorIntakeMotor.move(0);
+void stopClawIntake() {
+    clawIntakeMotor.brake();
+}
+
+void openClaw(float angle, int velocity) {
+    if (!clawHomed) return;
+    clawGrippersMotor.move_absolute(angle, velocity);
+}
+void closeClaw(int velocity) {
+    if (!clawHomed) return;
+    clawGrippersMotor.move_absolute(-100, velocity);
+}
+void stopClaw() {
+    if (!clawHomed) return;
+    clawGrippersMotor.brake();
 }
 
 void raiseLift(int velocity) {
-    liftMotors.move(velocity);
+    // hardstop: at/above max height, hold instead of driving up
+    if (liftMotors.get_position_all()[0] >= LIFT_MAX_MOTOR_DEG) liftMotors.brake();
+    else liftMotors.move(velocity);
 }
 void lowerLift(int velocity) {
     liftMotors.move(-velocity);
 }
 void stopLift() {
-    liftMotors.move(0);
+    liftMotors.brake();
 }
 
-void raiseEffector(int velocity) {
-    effectorRotateMotor.move(velocity);
-}
-void lowerEffector(int velocity) {
-    effectorRotateMotor.move(-velocity);
-}
-void stopEffector() {
-    effectorRotateMotor.move(0);
-}
-
-pros::Task* effectorPIDTask = nullptr;
-float effectorTargetDeg = 0.0;
-constexpr float EFFECTOR_GEAR_RATIO = 4.0;  // Deg motor / Deg end effector
-bool hardResettingEffector = false;
-void initEffectorPID() {
-    effectorPIDTask = new pros::Task ([](){
-        while (true) {
-            if (!hardResettingEffector) {
-                float output = effectorPID.update(effectorTargetDeg*EFFECTOR_GEAR_RATIO - effectorRotateMotor.get_position());
-                effectorRotateMotor.move(output);
-            }
-            pros::delay(20);
-        }
-    });
-}
-
-void hardResetEffector() {
-    pros::Task([](){
-        hardResettingEffector = true;
-        pros::delay(200);
-        effectorRotateMotor.move(-127);
-        pros::delay(1000);
-        effectorRotateMotor.set_zero_position(0.0);
-        hardResettingEffector = false;
-        effectorTargetDeg = 0.0;
-        effectorRotateMotor.move(0);
-    });
-}
-
-void setEffector(EFFECTOR_STAGES newTargetEnum) {
-    if (!hardResettingEffector) effectorTargetDeg = EFFECTOR_ANGLES[newTargetEnum];
-}
-
-void setEffector(float newTargetDeg) {
-    if (!hardResettingEffector) effectorTargetDeg = newTargetDeg;
-}
-
-void resetEffector() {
-    if (!hardResettingEffector) effectorTargetDeg = 0.0;
+bool bothLiftMotorsInstalled() {
+    return liftMotor19.is_installed() && liftMotor20.is_installed();
 }
 
 pros::Task* liftMacroTask = nullptr;
 float liftTargetHeight = 0.0;
-constexpr float LIFT_GEAR_RATIO = 120.0;  // Deg / Inch height
+std::atomic<bool> liftResetting{false};  // true while lift drives to bottom
+std::atomic<bool> liftResetAbort{false}; // set by driver (R1/R2) to cancel a reset
+float liftMaxSpeed = 127.0f;
 void initLiftPID() {
+
+    if (bothLiftMotorsInstalled()) {
+		liftPID.kP = 1.2;
+		liftPID.kD = 0.5;
+	}
+
     liftMacroTask = new pros::Task ([](){
+        bool wasEnabled = false;
         while (true) {
-            if (enableLiftPID) {
-                float output = liftPID.update(std::fmax(-60.0, liftTargetHeight*LIFT_GEAR_RATIO - liftMotors.get_position_all()[0]));
-                liftMotors.move(output);
+            bool active = enableLiftPID && !liftResetting;
+            if (active) {
+                float error = std::fmax(-60.0, liftTargetHeight - liftMotors.get_position_all()[0]);
+                if (!wasEnabled) {            // just took over: clear integral, no derivative kick
+                    liftPID.reset();
+                    liftPID.prevError = error;
+                }
+                float output = liftPID.update(error);
+                // hardstop: never push up past max height
+                if (output > 0 && liftMotors.get_position_all()[0] >= LIFT_MAX_MOTOR_DEG) output = 0;
+                if (std::fabs(output) > liftMaxSpeed) output = liftMaxSpeed * (output > 0 ? 1 : -1);
+                if (std::fabs(output) > 1.0f) liftMotors.move(output);
+                else liftMotors.brake();
             }
+            wasEnabled = active;
             pros::delay(20);
         }
     });
 }
 
-void setLift(LIFT_STAGES newTargetEnum) {
-    liftTargetHeight = LIFT_HEIGHTS[newTargetEnum];
+static float clampLiftTarget(float t) {
+    return std::fmin(t, LIFT_MAX_MOTOR_DEG);  // hardstop
 }
 
-void setLift(float newTargetInch) {
-    liftTargetHeight = newTargetInch;
+void setLift(LIFT_STAGES newTargetEnum, float newMaxSpeed) {
+    liftTargetHeight = clampLiftTarget((bothLiftMotorsInstalled() || runningSkills) ? LIFT_HEIGHTS[newTargetEnum]*0.5f : LIFT_HEIGHTS[newTargetEnum]);
+    liftMaxSpeed = newMaxSpeed;
 }
 
+void setLift(float newTargetInch, float newMaxSpeed) {
+    liftTargetHeight = clampLiftTarget((bothLiftMotorsInstalled() || runningSkills) ? newTargetInch*0.5f : newTargetInch);
+    liftMaxSpeed = newMaxSpeed;
+}
+
+pros::Task liftResetTask([](){});
 void resetLift() {
     liftTargetHeight = 0.0;
-}
-
-pros::Task L1Macro([](){});
-bool effectorIntakeOccupied = false;
-void updateLiftMotors() {
-    // L1 Macro - Outtake end effector for 500ms, then lift up end effector
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
-        effectorIntakeOccupied = true;
-        L1Macro = pros::Task([](){
-            reverseEffectorIntake();
-            pros::delay(300);
-            setEffector(HIGH_ANGLE);
-            effectorIntakeOccupied = false;
-        });
-    }
-
-    // R1 Macro - Prime end effector (horizontal), then lift on hold
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
-        enableLiftPID = false;
-        setEffector(RIGHT_ANGLE);
-        effectorIntakeMotor.move(50);
-        if (effectorRotateMotor.get_position() > 320.0) raiseLift();
-        if (liftMotors.get_position() > 3300.0) setEffector(TOGGLE_ANGLE);
-    }
-    // R2 Macro - Lower lift on hold
-    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
-        enableLiftPID = false;
-        effectorIntakeMotor.move(50);
-        lowerLift();
-        if (liftMotors.get_position() < 3300.0) setEffector(RIGHT_ANGLE);
-    }
-    else {
-        enableLiftPID = true;
-    }
-
-    // Use PID to maintain height
-    if (controller.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R1) || controller.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R2)) {
-        setLift(liftMotors.get_position()/LIFT_GEAR_RATIO);
-    }
-
-    // L2 Macro - Reset lift & end effector, then intake and spin end effector
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-        enableLiftPID = true;
-        startFrontIntake();
-        startEffectorIntake();
-        resetLift();
-        resetEffector();
-    }
-    // B Macro - Outtake both front intake and end effector
-    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_B)) {
-        reverseFrontIntake();
-        reverseEffectorIntake();
-    }
-    // Down Macro - Toggle using end effector
-    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
-        setEffector(TOGGLE_ANGLE);
-        stopFrontIntake();
-        reverseEffectorIntake();
-    }
-    else {
-        stopFrontIntake();
-        if (!effectorIntakeOccupied && !controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) stopEffectorIntake();
-
-        // Y only changes the angle when no existing mechanism macro owns it.
-        if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y) &&
-            !effectorIntakeOccupied &&
-            !controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1) &&
-            !controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1) &&
-            !controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
-            setEffector(PIN_ANGLE);
+    if (liftResetting) return;  // already going down, don't start again
+    liftResetAbort = false;
+    liftResetting = true;
+    liftResetTask = pros::Task([](){
+        liftMotors.move(-127);  // full speed down
+        uint32_t start = pros::millis();
+        // drive down until lift stalls on bottom, 1.5 s pass, or driver cancels.
+        // First 200 ms skip the stall check so the lift can start moving.
+        while (!liftResetAbort && pros::millis() - start < 1500 &&
+               (pros::millis() - start < 200 ||
+                std::fabs(liftMotors.get_actual_velocity()) > 5)) {
+            pros::delay(20);
         }
+        if (!liftResetAbort) {
+            liftMotors.brake();
+            liftMotors.tare_position_all();  // bottom = 0 (only if we actually reached it)
+        }
+        liftResetting = false;
+    });
+}
+
+bool isLiftResetting() { return liftResetting; }
+pros::Task clawResetTask([](){});
+void hardResetClaw() {
+    clawHomed = false;
+    clawResetTask = pros::Task([](){
+        clawGrippersMotor.move(-127);
+        pros::delay(500);
+        clawGrippersMotor.brake();
+        clawGrippersMotor.set_zero_position(0.0);
+        clawHomed = true;
+    });
+}
+
+pros::Task clawListenTask([](){});
+void clawListen(float target_x, float target_y, float distance, int timeout_ms, int velocity) {
+    clawListenTask = pros::Task([=](){
+        uint32_t start = pros::millis();
+        
+        while (pros::millis() - start < timeout_ms) {
+            auto botPos = chassis.getPose();
+
+            float bot_x = botPos.x;
+            float bot_y = botPos.y;
+
+            float diff_sqr = (bot_x - target_x) * (bot_x - target_x) + (bot_y - target_y) * (bot_y - target_y);
+            if (diff_sqr < distance * distance) {
+                closeClaw(velocity);
+            }
+
+            pros::delay(20);
+        }
+    });
+}
+
+float passive_height = 0.0;
+bool liftOnPID = true;  // teleop: PID holds the lift unless the driver is using R1/R2
+
+void updateLiftMotors() {
+
+    // EMERGENCY: LEFT + A together -> hard reset claw and lift to the bottom.
+    // Fires once per press (holding it won't restart the reset over and over).
+    static bool prevShift = false;
+    bool shift = controller.get_digital(pros::E_CONTROLLER_DIGITAL_LEFT) &&
+                 controller.get_digital(pros::E_CONTROLLER_DIGITAL_A);
+    if (shift && !prevShift) {
+        stopClawIntake();
+        stopFrontIntake();
+        hardResetClaw();
+        liftOnPID = true;   // hold lift at bottom (0) after reset finishes
+        resetLift();
+    }
+    prevShift = shift;
+    if (shift) return;  // ignore other buttons while the combo is held
+
+    // UP -> PID drives the lift to TOGGLE_STACK height (once per press)
+    static bool prevUp = false;
+    bool up = controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP);
+    if (up && !prevUp) {
+        if (liftResetting) liftResetAbort = true;  // cancel a reset in progress
+        setLift(TOGGLE_STACK);
+        liftOnPID = true;
+    }
+    prevUp = up;
+
+    // DOWN toggles the wedge (once per press)
+    static bool prevDown = false;
+    bool down = controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
+    if (down && !prevDown) wedge.toggle();
+    prevDown = down;
+    //L2 reset lift spin intake, spin claw roller intake,
+    // rotate grippers to grab position, keep claw rollers intaking at 50 rpm until L1,
+    // or B are pressed
+    static bool prevL2Reset = false;
+    bool l2Held = controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
+    if (l2Held && !prevL2Reset) {   // only reset once per press, not every tick
+        liftOnPID = true;
+        resetLift();
+    }
+    prevL2Reset = l2Held;
+
+    if (l2Held) {
+        closeClaw();
+        startFrontIntake(127);
+        startClawIntake(127);
+    }
+    /*L1 open grippers to open position, outtake claw roller at full speed*/
+    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+        reverseClawIntake();
+        openClaw();
+    }
+    // B outtake claw roller, reverse/outtake ground intake
+    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_B)) {
+        stopClawIntake();
+        openClaw();
+        reverseFrontIntake();
+    }
+    /*RIGHT open claw, spin front intake, claw rollers intake at 50 rpm
+    (rollers keep intaking after release until L1 or B are pressed)*/
+    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_RIGHT)) {
+        openClaw();
+        startFrontIntake();
+        startClawIntake(50);
+    }
+    else {
+        stopFrontIntake();
     }
 
-}
+    // Y open claw
+    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
+        openClaw(200);
+        
+    }
 
-void effectorToggle() {
-    pros::Task([](){
-        reverseEffectorIntake();
-        pros::delay(800);
-        stopEffectorIntake();
-    });
-}
+    // L2 let go -> claw rollers back to 50 rpm intake
+    static bool prevL2 = false;
+    bool l2 = controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
+    bool b  = controller.get_digital(pros::E_CONTROLLER_DIGITAL_B);
+    if (prevL2 && !l2 && !b) startClawIntake(50);
+    prevL2 = l2;
 
-// Lift end effector and lift before calling this
-void scoreCup(float dropHeight, float raiseHeight) {
-    pros::Task([dropHeight, raiseHeight](){
-        setLift(dropHeight);
-        while (liftMotors.get_position() > dropHeight*LIFT_GEAR_RATIO+100) {pros::delay(20);}
-        reverseEffectorIntake();
-        pros::delay(100);
-        setLift(raiseHeight);
-    });
-}
+    bool r1 = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1);
+    bool r2 = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2);
 
-// Set effector to right angle before calling this
-void scorePin() {
-    pros::Task([](){
-        reverseEffectorIntake();
-        pros::delay(400);
-        stopEffectorIntake();
-    });
+    // Driver can interrupt a reset instantly with R1/R2
+    if (liftResetting) {
+        if (r1 || r2) liftResetAbort = true;
+        else return;  // reset task owns the lift right now
+    }
+
+    // Manual R1/R2 drives the lift directly. On release, the PID takes over
+    // and holds the lift at the height where the driver let go.
+    static bool prevManual = false;
+    bool manual = r1 || r2;
+    if (manual) liftOnPID = false;
+    else if (prevManual) {
+        liftTargetHeight = clampLiftTarget(liftMotors.get_position_all()[0]);
+        liftMaxSpeed = 127.0f;
+        liftOnPID = true;
+    }
+    prevManual = manual;
+    enableLiftPID = liftOnPID;
+    if (r2) lowerLift(bothLiftMotorsInstalled() ? 76 : 127);
+    else if (r1) raiseLift();
+    else if (!liftOnPID) stopLift();
 }

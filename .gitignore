@@ -15,3 +15,6 @@ temp.log
 temp.errors
 *.ini
 .d/
+
+# Local MCL analysis notes and tools (not robot code)
+mcl_review/
