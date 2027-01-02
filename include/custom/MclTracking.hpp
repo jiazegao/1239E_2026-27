@@ -17,6 +17,9 @@ struct Circle { float x, y, radius; };
 struct Line_ { Pose p1, p2; };
 struct Trig { float cos_m, sin_m; };
 
+enum NEUTRAL_BASES {TOP_NEUTRAL, BOTTOM_NEUTRAL, LEFT_NEUTRAL, RIGHT_NEUTRAL};
+enum ALLIANCE_BASES {TOP_ALLIANCE, BOTTOM_ALLIANCE, LEFT_ALLIANCE, RIGHT_ALLIANCE};
+
 class MclTracking {
 private:
 
@@ -38,7 +41,7 @@ private:
     static constexpr float CRITICAL_RESAMPLE_STDEV = 4.0f;
     static constexpr int CONFIDENCE_THRESHOLD = 20;
     static constexpr float CONFIDENCE_SCALING_BASE = 32.0f;
-    static constexpr float SENSOR_COUNT_SCALING = 0.5f;
+    static constexpr float SENSOR_COUNT_SCALING = 0.4f;
 
     static constexpr float DIST_SENS_BELOW_200MM_STDEV = 0.787f;
     static constexpr float DIST_SENS_ABOVE_200MM_MULTIPLIER = 0.05f;
@@ -143,52 +146,53 @@ private:
 
     // <= 5.8 inch is visible
     static constexpr Line_ neutral_bases[16] = {
-        // LEFTMOST
-        {{-44.5, 26.0},{-44.5, 21.0}},
-        {{-44.5, 21.0},{-49.5, 21.0}},
-        {{-49.5, 21.0},{-49.5, 26.0}},
-        {{-49.5, 26.0},{-44.5, 26.0}},
         // UPMOST
         {{-21.0, 49.5},{-21.0, 44.5}},
         {{-21.0, 44.5},{-26.0, 44.5}},
         {{-26.0, 44.5},{-26.0, 49.5}},
         {{-26.0, 49.5},{-21.0, 49.5}},
-        // RIGHTMOST
-        {{44.5, -26.0},{44.5, -21.0}},
-        {{44.5, -21.0},{49.5, -21.0}},
-        {{49.5, -21.0},{49.5, -26.0}},
-        {{49.5, -26.0},{44.5, -26.0}},
         // DOWNMOST
         {{21.0, -49.5},{21.0, -44.5}},
         {{21.0, -44.5},{26.0, -44.5}},
         {{26.0, -44.5},{26.0, -49.5}},
-        {{26.0, -49.5},{21.0, -49.5}}
+        {{26.0, -49.5},{21.0, -49.5}},
+        // LEFTMOST
+        {{-44.5, 26.0},{-44.5, 21.0}},
+        {{-44.5, 21.0},{-49.5, 21.0}},
+        {{-49.5, 21.0},{-49.5, 26.0}},
+        {{-49.5, 26.0},{-44.5, 26.0}},
+        // RIGHTMOST
+        {{44.5, -26.0},{44.5, -21.0}},
+        {{44.5, -21.0},{49.5, -21.0}},
+        {{49.5, -21.0},{49.5, -26.0}},
+        {{49.5, -26.0},{44.5, -26.0}}
     };
+    std::array<int, 4> neutral_bases_level = {1, 1, 1, 1};  // Decremented at the beginning of skills
 
     // <= 3.25 inch is visible
     static constexpr Line_ alliance_bases[16] = {
-        // LEFTMOST
-        {{-44.5, -26.0},{-44.5, -21.0}},
-        {{-44.5, -21.0},{-49.5, -21.0}},
-        {{-49.5, -21.0},{-49.5, -26.0}},
-        {{-49.5, -26.0},{-44.5, -26.0}},
+        // UPMOST
+        {{21.0, 49.5},{21.0, 44.5}},
+        {{21.0, 44.5},{26.0, 44.5}},
+        {{26.0, 44.5},{26.0, 49.5}},
+        {{26.0, 49.5},{21.0, 49.5}},
         // DOWNMOST
         {{-21.0, -49.5},{-21.0, -44.5}},
         {{-21.0, -44.5},{-26.0, -44.5}},
         {{-26.0, -44.5},{-26.0, -49.5}},
         {{-26.0, -49.5},{-21.0, -49.5}},
+        // LEFTMOST
+        {{-44.5, -26.0},{-44.5, -21.0}},
+        {{-44.5, -21.0},{-49.5, -21.0}},
+        {{-49.5, -21.0},{-49.5, -26.0}},
+        {{-49.5, -26.0},{-44.5, -26.0}},
         // RIGHTMOST
         {{44.5, 26.0},{44.5, 21.0}},
         {{44.5, 21.0},{49.5, 21.0}},
         {{49.5, 21.0},{49.5, 26.0}},
-        {{49.5, 26.0},{44.5, 26.0}},
-        // UPMOST
-        {{21.0, 49.5},{21.0, 44.5}},
-        {{21.0, 44.5},{26.0, 44.5}},
-        {{26.0, 44.5},{26.0, 49.5}},
-        {{26.0, 49.5},{21.0, 49.5}}
+        {{49.5, 26.0},{44.5, 26.0}}
     };
-    std::array<bool, 4> alliance_base_scored = {false, false, false, false};
+    std::array<int, 4> alliance_bases_level = {0, 0, 0, 0};
 
     static constexpr Line_ pins_and_cups[24] = {
         // Top Left
@@ -224,20 +228,41 @@ private:
     std::array<bool, 12> cup_and_pin_disabled = {false, false, false, false, false, false, false, false, false, false, false, false};
 
     // Sensor mounts
-    static constexpr int SENSOR_COUNT = 6;
+    static constexpr int SENSOR_COUNT = 8;
+    /*
+    front
+    5.353036 forward, 2.838118 right, 8.917723 tall
+    back
+    3.081175 backwards, 3.934619 left, 5.426052 tall
+    left
+    2.664728 forward, 4.577603 left, 5.223285 tall
+    right
+    2.664728 forward, 4.577603 right, 5.223285 tall
+    front-left
+    4.928585 forward, 4.699951 left, 8.917723 tall, diagonal 
+    front-right
+    4.928585 forward, 4.699951 right, 8.917723 tall, diagonal
+    back-left
+    1.291303 backwards, 5.890734 left, 5.201319 tall. diagonal
+    back-right
+    1.291303 backwards, 5.890734 right, 5.201319 tall, diagonal
+    */
     static constexpr Pose sensor_mounts[SENSOR_COUNT] = {
         // x (fwd/back), y (left/right), theta (angle sensor is pointing)
-        // Front, Back, Left, Right, Back Left, Back Right
-        {2.754921f, 6.510890f, 0.0},
-        {-5.374094f, -4.243109f, std::numbers::pi},
-        {-4.256890f, 6.757952f, std::numbers::pi/2},
-        {-4.256890f, -6.757952f, std::numbers::pi*3/2},
-        {-5.833577f, 6.104867f, std::numbers::pi*3/4},
-        {-5.833577f, -6.104868f, std::numbers::pi*5/4}
+        // Front, Back, Left, Right, Front Left, Front Right, Back Left, Back Right
+        {5.353036f, -2.838118f, 0.0f},
+        {-3.081175f, 3.934619f, std::numbers::pi},
+        {2.664728f, 4.577603f, std::numbers::pi/2},
+        {2.664728f, -4.577603f, std::numbers::pi*3/2},
+
+        {4.928585f, 4.699951f, std::numbers::pi*1/4},
+        {4.928585f, -4.699951f, std::numbers::pi*7/4},
+        {-1.291303f, 5.890734f, std::numbers::pi*3/4},
+        {-1.291303f, -5.890734f, std::numbers::pi*5/4}
     };
-    static constexpr bool low_center_base_visible[SENSOR_COUNT] = {false, false, false, false, false, false};
-    static constexpr bool neutral_base_visible[SENSOR_COUNT] = {true, true, true, true, true, true};
-    static constexpr bool alliance_base_visible_if_scored[SENSOR_COUNT] = {true, true, true, true, true, true};
+    static constexpr bool low_center_base_visible[SENSOR_COUNT] = {false, false, false, false, false, false, false, false};
+    static constexpr int neutral_bases_visible_threshold[SENSOR_COUNT] = {1, 0, 0, 0, 1, 1, 0, 0}; // REQUIRES MEASUREMENT
+    static constexpr int alliance_bases_visible_threshold[SENSOR_COUNT] = {2, 1, 1, 1, 2, 2, 1, 1}; // REQUIRES MEASUREMENT
 
     // --- Corridor culling ---
     static constexpr float CULL_MARGIN = 0.01f; // inches of slack so float rounding never drops a real hit
@@ -260,7 +285,7 @@ private:
     };
     std::array<RayCandidates, SENSOR_COUNT> ray_candidates;
 
-    std::array<pros::Distance*, SENSOR_COUNT> distance_collection = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    std::array<pros::Distance*, SENSOR_COUNT> distance_collection = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     std::array<Trig, SENSOR_COUNT> mountTrigs;
     std::array<Timer, SENSOR_COUNT> disableTimers;
 
@@ -320,7 +345,7 @@ private:
     std::array<int, SENSOR_COUNT> sensor_readings_mm;
     std::array<float, SENSOR_COUNT> sensor_readings_inch;
     std::array<int, SENSOR_COUNT> sensor_confs;
-    std::array<bool, SENSOR_COUNT> disabled_sensors = {false, false, false, false, false, false};
+    std::array<bool, SENSOR_COUNT> disabled_sensors = {false, false, false, false, false, false, false, false};
     std::array<int, SENSOR_COUNT> sensor_object_sizes;
     std::array<float, SENSOR_COUNT> sensor_object_velocities;
 
@@ -427,7 +452,9 @@ public:
 
     void setPinAndCupDisability(int index, bool visible);
 
-    void setAllianceBaseScored(int index, bool scored);
+    int incAllianceBaseScored(ALLIANCE_BASES alliance_base_idx, int count = 1);
+
+    int incNeutralbaseScored(NEUTRAL_BASES neutral_base_idx, int count = 1);
 
     float getDTWheelDegrees();
 

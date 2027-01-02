@@ -118,20 +118,19 @@ std::pair<float, bool> MclTracking::get_intersection_full(Coord origin, Trig ray
     }
 
     // Neutral bases
-    if (neutral_base_visible[sensor_idx]) {
-        for (const auto& l_ : neutral_bases) {
-            p_dist = std::min(p_dist, intersect_line(origin, l_, MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
+    for (int neutral_base_count = 0; neutral_base_count < 4; neutral_base_count++) {
+        if (neutral_bases_level[neutral_base_count] >= neutral_bases_visible_threshold[sensor_idx]) {
+            for (int neutral_line_count = neutral_base_count*4; neutral_line_count < neutral_base_count*4+4; neutral_line_count++) {
+                p_dist = std::min(p_dist, intersect_line(origin, neutral_bases[neutral_line_count], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
+            }
         }
     }
 
     // Alliance bases
-    if (alliance_base_visible_if_scored[sensor_idx]) {
-        for (int al_b_i = 0; al_b_i < 4; al_b_i++) {
-            if (alliance_base_scored[al_b_i]) {
-                p_dist = std::min(p_dist, intersect_line(origin, alliance_bases[al_b_i*4], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
-                p_dist = std::min(p_dist, intersect_line(origin, alliance_bases[al_b_i*4+1], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
-                p_dist = std::min(p_dist, intersect_line(origin, alliance_bases[al_b_i*4+2], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
-                p_dist = std::min(p_dist, intersect_line(origin, alliance_bases[al_b_i*4+3], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
+    for (int alliance_base_count = 0; alliance_base_count < 4; alliance_base_count++) {
+        if (alliance_bases_level[alliance_base_count] >= alliance_bases_visible_threshold[sensor_idx]) {
+            for (int alliance_line_count = alliance_base_count*4; alliance_line_count < alliance_base_count*4+4; alliance_line_count++) {
+                p_dist = std::min(p_dist, intersect_line(origin, alliance_bases[alliance_line_count], MAX_RANGE, rayTrig.cos_m, rayTrig.sin_m));
             }
         }
     }
@@ -223,13 +222,18 @@ void MclTracking::build_candidates(int sensor_idx, Trig ray, const Corridor& c) 
     else {
         for (const auto& seg : low_center_base) add_object(seg);
     }
-    if (neutral_base_visible[sensor_idx]) {
-        for (const auto& seg : neutral_bases) add_object(seg);
+    for (int neutral_base_count = 0; neutral_base_count < 4; neutral_base_count++) {
+        if (neutral_bases_level[neutral_base_count] >= neutral_bases_visible_threshold[sensor_idx]) {
+            for (int neutral_line_count = neutral_base_count*4; neutral_line_count < neutral_base_count*4+4; neutral_line_count++) {
+                add_object(neutral_bases[neutral_line_count]);
+            }
+        }
     }
-    if (alliance_base_visible_if_scored[sensor_idx]) {
-        for (int al_b_i = 0; al_b_i < 4; al_b_i++) {
-            if (!alliance_base_scored[al_b_i]) continue;
-            for (int k = 0; k < 4; k++) add_object(alliance_bases[al_b_i*4 + k]);
+    for (int alliance_base_count = 0; alliance_base_count < 4; alliance_base_count++) {
+        if (alliance_bases_level[alliance_base_count] >= alliance_bases_visible_threshold[sensor_idx]) {
+            for (int alliance_line_count = alliance_base_count*4; alliance_line_count < alliance_base_count*4+4; alliance_line_count++) {
+                add_object(alliance_bases[alliance_line_count]);
+            }
         }
     }
     for (const auto& seg : cups_and_pins_next_to_walls) add_object(seg);
@@ -1031,7 +1035,7 @@ void MclTracking::logMcl() {
     int pin_mask = 0;
     for (int k = 0; k < 12; k++) if (cup_and_pin_disabled[k]) pin_mask |= 1 << k;
     int base_mask = 0;
-    for (int k = 0; k < 4; k++) if (alliance_base_scored[k]) base_mask |= 1 << k;
+    for (int k = 0; k < 4; k++) if (alliance_bases_level[k] > 0) base_mask |= 1 << k;
 
     const float stats[] = {
         std_dev_x, std_dev_y,
@@ -1089,8 +1093,14 @@ void MclTracking::setPinAndCupDisability(int index, bool disabled) {
     cup_and_pin_disabled[index] = disabled;
 }
 
-void MclTracking::setAllianceBaseScored(int index, bool scored) {
-    alliance_base_scored[index] = scored;
+int MclTracking::incAllianceBaseScored(ALLIANCE_BASES alliance_base_idx, int count) {
+    alliance_bases_level[alliance_base_idx] += count;
+    return alliance_bases_level[alliance_base_idx];
+}
+
+int MclTracking::incNeutralbaseScored(NEUTRAL_BASES neutral_base_idx, int count) {
+    neutral_bases_level[neutral_base_idx] += count;
+    return neutral_bases_level[neutral_base_idx];
 }
 
 void MclTracking::startAsyncLogger() {

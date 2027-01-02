@@ -1,4 +1,5 @@
 #include "main.h"
+#include "custom/MclTracking.hpp"
 #include "custom/RclTracking.hpp"
 #include "custom/Tracking_Util.hpp"
 #include "custom/configs.hpp"
@@ -35,8 +36,6 @@ void initialize() {
 	liftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	liftMotors.set_encoder_units_all(pros::MotorEncoderUnits::degrees);
 	liftMotors.set_zero_position_all(0.0);
-
-	clawGrippersMotor.set_brake_mode(pros::MotorBrake::hold);
 }
 
 void disabled() {}
@@ -47,11 +46,17 @@ void autonomous() {
 	enableLiftPID = true;
 
 	chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
-	clawGrippersMotor.set_zero_position(13.0);
 	// left5pinAWP();
 	// left5pinElims();
 	// right4pinElims();
-	 runAuton();
+	if (runningSkills) {
+		MclMain.incNeutralbaseScored(NEUTRAL_BASES::TOP_NEUTRAL, -1);
+		MclMain.incNeutralbaseScored(NEUTRAL_BASES::BOTTOM_NEUTRAL, -1);
+		MclMain.incNeutralbaseScored(NEUTRAL_BASES::LEFT_NEUTRAL, -1);
+		MclMain.incNeutralbaseScored(NEUTRAL_BASES::RIGHT_NEUTRAL, -1);
+	}
+
+	runAuton();
 }
 
 void opcontrol() {

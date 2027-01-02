@@ -73,31 +73,28 @@ inline pros::Controller partner_controller(pros::E_CONTROLLER_PARTNER);
 // Motors
 inline pros::MotorGroup leftMotors({-15, -14, -13}, pros::MotorGearset::blue);
 inline pros::MotorGroup rightMotors({8, 7, 10}, pros::MotorGearset::blue);
-inline pros::MotorGroup liftMotors({-19, 20}, pros::MotorGearset::blue);  // 19 first: always plugged in, used for position/velocity. 20 = skills only
-inline pros::Motor liftMotor19(-19, pros::MotorGearset::blue);
-inline pros::Motor liftMotor20(20, pros::MotorGearset::blue);
-inline pros::Motor frontIntakeMotor(17, pros::MotorGearset::blue);
-inline pros::Motor clawGrippersMotor(18, pros::MotorGearset::green);
-inline pros::Motor clawIntakeMotor(-16, pros::MotorGearset::green);
-inline lemlib::PID liftPID(1.2, 0.0, 0.5);
+inline pros::MotorGroup liftMotors({-19, 20}, pros::MotorGearset::green); 
+inline pros::Motor liftMotor19(-19, pros::MotorGearset::green);
+inline pros::Motor liftMotor20(20, pros::MotorGearset::green);
+inline pros::Motor toggleMotor(17, pros::MotorGearset::green);
+inline pros::Motor clawMotor(18, pros::MotorGearset::green);
+inline lemlib::PID liftPID(1.2f, 0.0f, 0.5f);
 
 // Pneumatics
-inline pros::adi::Pneumatics wedge('A', false);  // single-acting, starts retracted
-
 inline lemlib::Drivetrain drivetrain(&leftMotors,
                               &rightMotors,
-                              11.413500,
-                              2.75,
+                              9.756963f,
+                              2.75f,
                               450,
                               2
 );
 
 // IMU
-inline ScaledIMU imu(6, 360.0, 354.343); // Adjust actual_reading based on your IMU's behavior
+inline ScaledIMU imu(6, 360.0f, 354.343f); // Adjust actual_reading based on your IMU's behavior
 
 // Odometry
 inline pros::Rotation vertRotation(-9);
-inline lemlib::TrackingWheel vertPod(&vertRotation, 2.75, 0);
+inline lemlib::TrackingWheel vertPod(&vertRotation, 2.75f, 0.18000f);
 
 inline lemlib::OdomSensors sensors( &vertPod,
                                     nullptr,
@@ -108,9 +105,9 @@ inline lemlib::OdomSensors sensors( &vertPod,
 
 // Lateral PID controller
 inline lemlib::ControllerSettings lateral_controller(
-                                              10.0, // proportional gain (kP)
+                                              10.0f, // proportional gain (kP)
                                               0, // integral gain (kI)
-                                              20.0, // derivative gain (kD)
+                                              20.0f, // derivative gain (kD)
                                               0, // anti windup
                                               0, // small error range, in inches
                                               0, // small error range timeout, in milliseconds
@@ -120,9 +117,9 @@ inline lemlib::ControllerSettings lateral_controller(
 );
 
 // Angular PID controller
-inline lemlib::ControllerSettings angular_controller(3.0, // proportional gain (kP)
+inline lemlib::ControllerSettings angular_controller(3.0f, // proportional gain (kP)
                                             0, // integral gain (kI)
-                                              19.5, // derivative gain (kD)
+                                              19.5f, // derivative gain (kD)
                                               0, // anti windup
                                               0, // small error range, in degrees
                                               0, // small error range timeout, in milliseconds
@@ -135,14 +132,14 @@ inline lemlib::ControllerSettings angular_controller(3.0, // proportional gain (
 inline lemlib::ExpoDriveCurve throttle_curve(
     15,    // deadband
     20,    // minOutput
-    1.05   // curve
+    1.05f   // curve
 );
 
 // Steer curve
 inline lemlib::ExpoDriveCurve steer_curve(
     10,    // deadband
     30,    // minOutput
-    1.3    // curve
+    1.3f    // curve
 );
 
 
@@ -154,46 +151,57 @@ inline lemlib::Chassis chassis( drivetrain, // drivetrain settings
 );
 
 // Distance
-enum DISTSENSORS {FRONT, BACK, LEFT, RIGHT, BACK_LEFT, BACK_RIGHT};
+enum DISTSENSORS {FRONT, BACK, LEFT, RIGHT, FRONT_LEFT, FRONT_RIGHT, BACK_LEFT, BACK_RIGHT};
 // No distance sensors mounted right now -> all on tempPort. Real ports in comments.
 inline bool distanceSensorsEnabled = true;  // set true once distance sensors are mounted
 inline pros::Distance front_dist(2);
 inline pros::Distance back_dist(21);
 inline pros::Distance left_dist(3);
 inline pros::Distance right_dist(5);
-inline pros::Distance back_left_dist(4);
-inline pros::Distance back_right_dist(11);
+inline pros::Distance fl_dist(tempPort);
+inline pros::Distance fr_dist(tempPort);
+inline pros::Distance bl_dist(4);
+inline pros::Distance br_dist(11);
 
-inline std::array<pros::Distance*, 6> DISTANCE_COLLECTION = {&front_dist, &back_dist, &left_dist, &right_dist, &back_left_dist, &back_right_dist};
+inline std::array<pros::Distance*, 8> DISTANCE_COLLECTION = {&front_dist, &back_dist, &left_dist, &right_dist, &fl_dist, &fr_dist, &bl_dist, &br_dist};
 
 // Rcl setup
-/*front
-2.754921 forward, 6.510890 left, 5.327048 high
+/*
+front
+5.353036 forward, 2.838118 right, 8.917723 tall
 
-left
-4.256890 back, 6.757952 left, 5.525000 high
-
-backLeft
-5.833577 back, 6.104867 left, 5.525000 high, 45deg angle facing back left corner
-
-back
-5.374094 back, 4.243109 right, 5.525003 high
-
-backRight
-5.833577 back, 6.104868 right, 5.525000 high, 45deg angle facing back right corner
+front-right
+4.928585 forward, 4.699951 right, 8.917723 tall, diagonal
 
 right
-4.256890 back, 6.757952 right, 5.525000 high 
-*/
-inline RclSensor front_rcl(&front_dist, -6.510890, 2.754921, 0.0, 15.0);
-inline RclSensor back_rcl(&back_dist, 4.243109, -5.374094, 180.0, 15.0);
-inline RclSensor left_rcl(&left_dist, -6.757952, -4.256890, 270.0, 15.0);
-inline RclSensor right_rcl(&right_dist, 6.757952, -4.256890, 90.0, 15.0);
-inline RclSensor back_left_rcl(&back_left_dist, -6.104867, -5.833577, 225.0, 15.0);
-inline RclSensor back_right_rcl(&back_right_dist, 6.104868, -5.833577, 135.0, 15.0);
+2.664728 forward, 4.577603 right, 5.223285 tall
 
-inline RclTracking RclMain(&chassis, 1, false, 0.5, 4.0, 200.0, 6.0, 50);
-inline MclTracking MclMain(&chassis, &drivetrain, DISTANCE_COLLECTION, {&vertRotation, 2.75, 0.0}, {nullptr, 0.0, 0.0}, 0, 0, 0, true);
+back-right
+1.291303 backwards, 5.890734 right, 5.201319 tall, diagonal
+
+back
+3.081175 backwards, 3.934619 left, 5.426052 tall
+
+back-left
+1.291303 backwards, 5.890734 left, 5.201319 tall. diagonal
+
+left
+2.664728 forward, 4.577603 left, 5.223285 tall
+
+front-left
+4.928585 forward, 4.699951 left, 8.917723 tall, diagonal 
+*/
+inline RclSensor front_rcl(&front_dist, 2.838118f, 5.353036f, 0.0f, 15.0f);
+inline RclSensor back_rcl(&back_dist, -3.934619f, -3.081175f, 180.0f, 15.0f);
+inline RclSensor left_rcl(&left_dist, -4.577603f, 2.664728f, 270.0f, 15.0f);
+inline RclSensor right_rcl(&right_dist, 4.577603f, 2.664728f, 90.0f, 15.0f);
+inline RclSensor fl_rcl(&fl_dist, -4.699951f, 4.928585f, 315.0f, 15.0f);
+inline RclSensor fr_rcl(&fr_dist, 4.699951f, 4.928585f, 45.0f, 15.0f);
+inline RclSensor bl_rcl(&bl_dist, -5.890734f, -1.291303f, 225.0f, 15.0f);
+inline RclSensor br_rcl(&br_dist, 5.890734f, -1.291303f, 135.0f, 15.0f);
+
+inline RclTracking RclMain(&chassis, 1, false, 0.5f, 4.0f, 200.0f, 6.0f, 50);
+inline MclTracking MclMain(&chassis, &drivetrain, DISTANCE_COLLECTION, {&vertRotation, 2.75f, 0.18000f}, {nullptr, 0, 0}, 0, 0, 0, true);
 
 enum MCL_Log_Format {DISABLED, SDCARD, SCREEN};
 inline MCL_Log_Format mclLogType = SDCARD;

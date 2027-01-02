@@ -3,20 +3,13 @@
 #include "configs.hpp"
 
 // ----------------- BASIC MOTOR CONTROL -----------------
-void startFrontIntake(int velocity = 127);
-void reverseFrontIntake(int velocity = 127);
-void stopFrontIntake();
-
-void startClawIntake(int velocity_rpm = 200);
-void reverseClawIntake(int velocity_rpm = 200);
-void stopClawIntake();
-
 inline float claw_open_position = 140.0;
 inline float claw_close_position = 10.0;
 // angle = gripper motor degrees from fully closed (defaults to the positions above)
 void openClaw(float angle = claw_open_position, int velocity = 200);
 void closeClaw(int velocity = 200);
 void stopClaw();
+void hardResetClaw();
 
 void raiseLift(int velocity = 127);
 void lowerLift(int velocity = 60);
@@ -42,8 +35,6 @@ void setLift(LIFT_STAGES newTargetEnum, float newMaxSpeed = 127.0f);
 void setLift(float newTargetInch, float newMaxSpeed = 127.0f);
 void resetLift();
 bool isLiftResetting();
-void hardResetClaw();
-
 void clawListen(float target_x, float target_y, float distance, int timeout_ms = 1000, int velocity = 127);
 
 void updateLiftMotors();
